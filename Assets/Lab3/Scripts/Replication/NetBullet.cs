@@ -123,12 +123,6 @@ namespace Delivery3
             if (replicaLinking == null)
                 return;
 
-            if (m_hasServerPos)
-            {
-                Vector3 predicted = m_serverPos + transform.forward * Speed * (Time.time - m_lastServerUpdate);
-                transform.position = Vector3.Lerp(transform.position, predicted, Mathf.Clamp01(Time.deltaTime * 20f));
-            }
-
             if (Time.time - m_lastServerUpdate > Lifetime + 2f)
             {
                 replicaLinking.Unregister(id);
@@ -144,21 +138,27 @@ namespace Delivery3
             if (replicaLinking == null)
                 return;
 
-            transform.rotation = Quaternion.Euler(0f, rotY, 0f);
             m_lastServerUpdate = Time.time;
             m_serverPos = serverPos;
 
             if (!m_hasServerPos)
             {
                 transform.position = serverPos;
+                transform.rotation = Quaternion.Euler(0f, rotY, 0f);
                 SetTrailsEmitting(true);
-            }
-            else if ((transform.position - serverPos).sqrMagnitude > 9f)
-            {
-                transform.position = serverPos;
             }
 
             m_hasServerPos = true;
+
+            if (m_useInterpolation)
+            {
+                RecordSnapshot(ReplicationManagerClient.CurrentPacketTick, serverPos, rotY);
+            }
+            else
+            {
+                transform.position = serverPos;
+                transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+            }
         }
     }
 }

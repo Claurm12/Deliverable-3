@@ -241,12 +241,44 @@ namespace Delivery3
                 return;
             }
 
+            if (npc.corners == null || npc.corners.Length == 0)
+            {
+                if (!ChoosePath(npc))
+                {
+                    SetMoving(npc, false);
+                    npc.stateUntil = Time.time + Random.Range(0.8f, 3f);
+                    npc.currentSpeed = 0f;
+                    return;
+                }
+                npc.turnAt = Time.time + Random.Range(2f, 7f);
+            }
+
+            if (npc.corner < 0 || npc.corner >= npc.corners.Length)
+            {
+                npc.corner = Mathf.Clamp(npc.corner, 0, npc.corners.Length - 1);
+                if (npc.corner >= npc.corners.Length - 1 && !ChoosePath(npc))
+                {
+                    SetMoving(npc, false);
+                    npc.stateUntil = Time.time + Random.Range(0.8f, 3f);
+                    npc.currentSpeed = 0f;
+                    return;
+                }
+            }
+
             if (Time.time >= npc.turnAt)
             {
                 ChoosePath(npc);
                 npc.turnAt = Time.time + Random.Range(2f, 7f);
             }
 
+            if (npc.corners == null || npc.corners.Length == 0)
+            {
+                SetMoving(npc, false);
+                npc.currentSpeed = 0f;
+                return;
+            }
+
+            npc.corner = Mathf.Clamp(npc.corner, 0, npc.corners.Length - 1);
             Vector3 destination = npc.corners[npc.corner];
             Vector3 delta = destination - npc.groundPosition;
             Vector3 flat = new Vector3(delta.x, 0f, delta.z);

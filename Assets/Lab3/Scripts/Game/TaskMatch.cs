@@ -9,6 +9,8 @@ namespace Delivery3
     {
         public const byte TypeId = 201;
 
+        public override bool InterpolateTransform => false;
+
         const float MatchSeconds = 420f;
         const float CompleteDisplaySeconds = 1f;
         const float ResultDisplaySeconds = 4f;
@@ -188,7 +190,7 @@ namespace Delivery3
                     if (task.complete)
                         continue;
 
-                    Vector3 delta = go.transform.position - task.position;
+                    Vector3 delta = netPlayer.LogicPosition - task.position;
 
                     if (Mathf.Abs(delta.y) > 1.2f)
                         continue;
@@ -237,7 +239,6 @@ namespace Delivery3
                 m_result = m_server.MatchResult;
             }
         }
-
         public override void Write(BinaryWriter writer)
         {
             writer.Write(m_ready);

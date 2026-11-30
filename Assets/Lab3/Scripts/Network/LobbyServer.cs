@@ -389,7 +389,7 @@ namespace Delivery3
             {
                 if (NetObject.ComputeId(p.name) == objectId)
                 {
-                    ApplyPlayerTransform(p, objectId, pos, rotY);
+                    ApplyPlayerTransform(p, objectId, pos, rotY, true);
                     return;
                 }
             }
@@ -400,10 +400,10 @@ namespace Delivery3
             if (player == null || MatchEnded || objectId != NetObject.ComputeId(player.name))
                 return;
 
-            ApplyPlayerTransform(player, objectId, pos, rotY);
+            ApplyPlayerTransform(player, objectId, pos, rotY, false);
         }
 
-        void ApplyPlayerTransform(Player player, int objectId, Vector3 pos, float rotY)
+        void ApplyPlayerTransform(Player player, int objectId, Vector3 pos, float rotY, bool isLocalHostPlayer)
         {
             if (MatchEnded)
                 return;
@@ -413,15 +413,29 @@ namespace Delivery3
 
             if (go != null)
             {
+                NetObject netObj = go.GetComponent<NetObject>();
+                Vector3 previousPos = netObj != null ? netObj.LogicPosition : go.transform.position;
+
+                if (netObj != null)
+                {
+                    netObj.AuthoritativePosition = pos;
+                    netObj.AuthoritativeYaw = rotY;
+                    netObj.HasAuthoritativeState = true;
+                }
+
+                // Solo mover el Transform directamente si es el jugador local del Host.
+                // Los jugadores remotos los mueve suavemente ReplicationManagerClient mediante interpolación.
+                if (isLocalHostPlayer)
+                {
+                    go.transform.position = pos;
+                    go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+                }
+
                 NetPlayer np = go.GetComponent<NetPlayer>();
                 if (np != null)
                 {
                     if (np.isDead)
                         return;
-
-                    Vector3 previousPos = go.transform.position;
-                    go.transform.position = pos;
-                    go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
 
                     np.isMoving = (pos - previousPos).sqrMagnitude > 0.0001f;
                     np.ApplyAnimationState();
@@ -429,9 +443,6 @@ namespace Delivery3
                         m_replicationServer.MarkUpdate(objectId);
                     return;
                 }
-
-                go.transform.position = pos;
-                go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
             }
 
             if (m_replicationServer != null)
@@ -533,7 +544,7 @@ namespace Delivery3
             dir.Normalize();
 
             if (shooter != null)
-                pos = shooter.transform.position + dir * 0.8f;
+                pos = shooterNetPlayer.LogicPosition + dir * 0.8f;
 
             player.nextShotTime = now + NetBullet.Cooldown * 0.8f;
 
@@ -543,6 +554,9 @@ namespace Delivery3
 
             int id = m_linkingContext.Register(bullet.gameObject);
             bullet.id = id;
+            bullet.AuthoritativePosition = pos;
+            bullet.AuthoritativeYaw = Quaternion.LookRotation(dir).eulerAngles.y;
+            bullet.HasAuthoritativeState = true;
 
             m_bullets.Add(new ServerBullet
             {
@@ -668,9 +682,19 @@ namespace Delivery3
                     continue;
                 }
 
-                Vector3 previousPos = bulletGo.transform.position;
-                bulletGo.transform.position += b.velocity * dt;
-                Vector3 bulletPos = bulletGo.transform.position;
+                NetBullet bulletNet = bulletGo.GetComponent<NetBullet>();
+                Vector3 previousPos = bulletNet != null ? bulletNet.LogicPosition : bulletGo.transform.position;
+                Vector3 bulletPos = previousPos + b.velocity * dt;
+
+                if (bulletNet != null)
+                {
+                    bulletNet.AuthoritativePosition = bulletPos;
+                    bulletNet.HasAuthoritativeState = true;
+                }
+                else
+                {
+                    bulletGo.transform.position = bulletPos;
+                }
 
                 NetPlayer closestPlayer = null;
                 bool hitNpc = false;
@@ -691,7 +715,7 @@ namespace Delivery3
                         continue;
 
                     float hit;
-                    if (TryBulletHit(previousPos, bulletPos, targetGo.transform.position, out hit) &&
+                    if (TryBulletHit(previousPos, bulletPos, targetNetPlayer.LogicPosition, out hit) &&
                         hit < closestHit)
                     {
                         closestHit = hit;
@@ -705,7 +729,7 @@ namespace Delivery3
                     foreach (NetPlayer npc in m_npcCrowd.Players)
                     {
                         float hit;
-                        if (TryBulletHit(previousPos, bulletPos, npc.transform.position, out hit) &&
+                        if (TryBulletHit(previousPos, bulletPos, npc.LogicPosition, out hit) &&
                             hit < closestHit)
                         {
                             closestHit = hit;
@@ -827,18 +851,12 @@ namespace Delivery3
 
         public void StartGame()
         {
-           /* if (Started)
-                return;*/
-
             if (m_players.Count < 2)
             {
                 Broadcast("CHAT:* We need at least two players to start!");
                 return;
             }
             ResetMatchState();
-
-            //MatchEnded = false;
-            //MatchResult = "";
 
             int hunterIndex = UnityEngine.Random.Range(0, m_players.Count);
 

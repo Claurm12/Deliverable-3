@@ -6,17 +6,24 @@ namespace Delivery3
 {
     public class ReplicationManagerClient : MonoBehaviour
     {
+        public static int CurrentPacketTick { get; private set; }
+
         [Header("0 = Hunter | 1..N = Chased Prefabs (same order as LobbyServer)")]
         [SerializeField] List<GameObject> m_prefabs = new List<GameObject>();
 
         LinkingContext m_linking;
+        readonly RenderClock m_clock = new RenderClock();
         int m_lastSequence = -1;
         int m_localId;
+
+        public float ShownTick => m_clock.ShownTick;
 
         public void ResetState()
         {
             m_lastSequence = -1;
             m_localId = 0;
+            CurrentPacketTick = 0;
+            m_clock.Reset();
         }
 
         public void SetLocalId(int id)
@@ -34,6 +41,14 @@ namespace Delivery3
 
                 if (localNp != null)
                     localNp.SetIsLocalPlayer(true);
+
+                NetObject localNetObj =
+                    localGo != null
+                        ? localGo.GetComponent<NetObject>()
+                        : null;
+
+                if (localNetObj != null)
+                    localNetObj.EnableRemoteInterpolation(false);
             }
         }
 
@@ -47,6 +62,30 @@ namespace Delivery3
                 m_prefabs = prefabs;
         }
 
+        void Update()
+        {
+            m_clock.Update(Time.deltaTime);
+
+            if (m_linking == null)
+                return;
+
+            float shownTick = m_clock.ShownTick;
+
+            foreach (int id in m_linking.Ids)
+            {
+                if (id == m_localId)
+                    continue;
+
+                GameObject go = m_linking.Find(id);
+                if (go == null)
+                    continue;
+
+                NetObject netObj = go.GetComponent<NetObject>();
+                if (netObj != null)
+                    netObj.ApplyInterpolation(shownTick);
+            }
+        }
+
         public void ReadPacket(BinaryReader reader)
         {
             int sequence = reader.ReadInt32();
@@ -55,6 +94,8 @@ namespace Delivery3
                 return;
 
             m_lastSequence = sequence;
+            CurrentPacketTick = sequence;
+            m_clock.OnPacket(sequence);
 
             int count = reader.ReadInt32();
 
@@ -115,6 +156,8 @@ namespace Delivery3
 
                 if (target == null)
                     continue;
+
+                target.EnableRemoteInterpolation(id != m_localId);
 
                 Vector3 keepPos = go.transform.position;
                 Quaternion keepRot = go.transform.rotation;
@@ -195,6 +238,7 @@ namespace Delivery3
 
             no.id = id;
             no.type = (byte)index;
+            no.EnableRemoteInterpolation(id != m_localId);
 
             NetPlayer np = no as NetPlayer;
 

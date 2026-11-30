@@ -8,19 +8,78 @@ namespace Delivery3
         public int id;
         public byte type;       //prefab index
 
+        public virtual bool InterpolateTransform => true;
+
+        public Vector3 AuthoritativePosition { get; set; }
+        public float AuthoritativeYaw { get; set; }
+        public bool HasAuthoritativeState { get; set; }
+
+        readonly SnapshotBuffer m_snapshots = new SnapshotBuffer(20);
+        protected bool m_useInterpolation;
+
+        public Vector3 LogicPosition => HasAuthoritativeState ? AuthoritativePosition : transform.position;
+
+        public void EnableRemoteInterpolation(bool enabled)
+        {
+            m_useInterpolation = enabled && InterpolateTransform;
+            if (!m_useInterpolation)
+                m_snapshots.Clear();
+        }
+
+        public void RecordSnapshot(int tick, Vector3 pos, float yaw)
+        {
+            if (!m_useInterpolation)
+                return;
+
+            m_snapshots.Add(tick, pos, yaw);
+
+            if (m_snapshots.TrySample(tick - RenderClock.InterpolationDelayTicks, out Vector3 p, out float y))
+            {
+                transform.position = p;
+                transform.rotation = Quaternion.Euler(0f, y, 0f);
+            }
+        }
+
+        public void ApplyInterpolation(float shownTick)
+        {
+            if (!m_useInterpolation)
+                return;
+
+            if (m_snapshots.TrySample(shownTick, out Vector3 pos, out float yaw))
+            {
+                transform.position = pos;
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+        }
+
         public virtual void Write(BinaryWriter writer)
         {
-            writer.Write(transform.position.x);
-            writer.Write(transform.position.y);
-            writer.Write(transform.position.z);
-            writer.Write(transform.eulerAngles.y);
+            Vector3 pos = LogicPosition;
+            float yaw = HasAuthoritativeState ? AuthoritativeYaw : transform.eulerAngles.y;
+
+            writer.Write(pos.x);
+            writer.Write(pos.y);
+            writer.Write(pos.z);
+            writer.Write(yaw);
         }
 
         public virtual void Read(BinaryReader reader)
         {
-            transform.position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-            transform.rotation = Quaternion.Euler(0f, reader.ReadSingle(), 0f);
+            Vector3 pos = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            float yaw = reader.ReadSingle();
+
+            if (m_useInterpolation)
+            {
+                int tick = ReplicationManagerClient.CurrentPacketTick;
+                RecordSnapshot(tick, pos, yaw);
+            }
+            else
+            {
+                transform.position = pos;
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
         }
+
         public static int ComputeId(string value)
         {
             unchecked
@@ -37,5 +96,4 @@ namespace Delivery3
             }
         }
     }
-
 }
