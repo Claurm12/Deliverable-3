@@ -547,7 +547,7 @@ namespace Delivery3
             dir.Normalize();
 
             if (shooter != null && shooterNetPlayer != null)
-                pos = shooterNetPlayer.LogicPosition + dir * 0.8f;
+                pos = shooterNetPlayer.LogicPosition + Vector3.up * 0.5f + dir * 0.8f;
 
             player.nextShotTime = now + NetBullet.Cooldown * 0.8f;
 
@@ -557,6 +557,7 @@ namespace Delivery3
 
             int id = m_linkingContext.Register(bullet.gameObject);
             bullet.id = id;
+            bullet.replicaLinking = m_linkingContext;
             bullet.AuthoritativePosition = pos;
             bullet.AuthoritativeYaw = Quaternion.LookRotation(dir).eulerAngles.y;
             bullet.HasAuthoritativeState = true;
@@ -689,14 +690,12 @@ namespace Delivery3
                 Vector3 previousPos = bulletNet != null ? bulletNet.LogicPosition : bulletGo.transform.position;
                 Vector3 bulletPos = previousPos + b.velocity * dt;
 
+                bulletGo.transform.position = bulletPos;
+
                 if (bulletNet != null)
                 {
                     bulletNet.AuthoritativePosition = bulletPos;
                     bulletNet.HasAuthoritativeState = true;
-                }
-                else
-                {
-                    bulletGo.transform.position = bulletPos;
                 }
 
                 NetPlayer closestPlayer = null;
