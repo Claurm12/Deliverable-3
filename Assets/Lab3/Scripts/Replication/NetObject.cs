@@ -16,6 +16,7 @@ namespace Delivery3
 
         readonly SnapshotBuffer m_snapshots = new SnapshotBuffer(20);
         protected bool m_useInterpolation;
+        bool m_hasFirstSnapshot;
 
         public Vector3 LogicPosition => HasAuthoritativeState ? AuthoritativePosition : transform.position;
 
@@ -23,7 +24,10 @@ namespace Delivery3
         {
             m_useInterpolation = enabled && InterpolateTransform;
             if (!m_useInterpolation)
+            {
                 m_snapshots.Clear();
+                m_hasFirstSnapshot = false;
+            }
         }
 
         public void RecordSnapshot(int tick, Vector3 pos, float yaw)
@@ -33,10 +37,11 @@ namespace Delivery3
 
             m_snapshots.Add(tick, pos, yaw);
 
-            if (m_snapshots.TrySample(tick - RenderClock.InterpolationDelayTicks, out Vector3 p, out float y))
+            if (!m_hasFirstSnapshot)
             {
-                transform.position = p;
-                transform.rotation = Quaternion.Euler(0f, y, 0f);
+                m_hasFirstSnapshot = true;
+                transform.position = pos;
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             }
         }
 
