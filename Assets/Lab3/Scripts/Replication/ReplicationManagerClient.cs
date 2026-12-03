@@ -157,7 +157,8 @@ namespace Delivery3
                 if (target == null)
                     continue;
 
-                target.EnableRemoteInterpolation(id != m_localId);
+                bool isRemote = id != m_localId;
+                target.EnableRemoteInterpolation(isRemote);
 
                 Vector3 keepPos = go.transform.position;
                 Quaternion keepRot = go.transform.rotation;
@@ -165,7 +166,7 @@ namespace Delivery3
                 NetPlayer netPlayer = target as NetPlayer;
 
                 if (netPlayer != null)
-                    netPlayer.SetIsLocalPlayer(id == m_localId);
+                    netPlayer.SetIsLocalPlayer(!isRemote);
 
                 bool keepIsMoving =
                     netPlayer != null && netPlayer.isMoving;
@@ -175,7 +176,7 @@ namespace Delivery3
 
                 target.Read(reader);
 
-                if (id == m_localId)
+                if (!isRemote)
                 {
                     go.transform.position = keepPos;
                     go.transform.rotation = keepRot;
@@ -238,14 +239,15 @@ namespace Delivery3
 
             no.id = id;
             no.type = (byte)index;
-            no.EnableRemoteInterpolation(id != m_localId);
+            bool isRemote = id != m_localId;
+            no.EnableRemoteInterpolation(isRemote);
 
             NetPlayer np = no as NetPlayer;
 
             if (np != null)
-                np.SetIsLocalPlayer(id == m_localId);
+                np.SetIsLocalPlayer(!isRemote);
 
-            if (id != m_localId)
+            if (isRemote)
             {
                 PlayerController controller =
                     go.GetComponent<PlayerController>();

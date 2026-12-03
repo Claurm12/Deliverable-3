@@ -6,7 +6,7 @@ namespace Delivery3
     public class NetObject : MonoBehaviour
     {
         public int id;
-        public byte type;       //prefab index
+        public byte type;       // prefab index
 
         public virtual bool InterpolateTransform => true;
 
@@ -22,7 +22,11 @@ namespace Delivery3
 
         public void EnableRemoteInterpolation(bool enabled)
         {
-            m_useInterpolation = enabled && InterpolateTransform;
+            bool shouldInterpolate = enabled && InterpolateTransform;
+            if (m_useInterpolation == shouldInterpolate)
+                return;
+
+            m_useInterpolation = shouldInterpolate;
             if (!m_useInterpolation)
             {
                 m_snapshots.Clear();
@@ -47,7 +51,7 @@ namespace Delivery3
 
         public void ApplyInterpolation(float shownTick)
         {
-            if (!m_useInterpolation)
+            if (!m_useInterpolation || !m_hasFirstSnapshot)
                 return;
 
             if (m_snapshots.TrySample(shownTick, out Vector3 pos, out float yaw))

@@ -24,7 +24,6 @@ namespace Delivery3
         public LinkingContext replicaLinking;
 
         float m_lastServerUpdate;
-        Vector3 m_serverPos;
         bool m_hasServerPos;
         TrailRenderer[] m_trails;
 
@@ -94,7 +93,6 @@ namespace Delivery3
 
             NetBullet bullet = go.AddComponent<NetBullet>();
             bullet.type = TypeId;
-            bullet.m_serverPos = pos;
             bullet.m_trails = new[]
             {
                 AddTrail(go, 0.16f, 0.18f, GoldColor),
@@ -106,8 +104,14 @@ namespace Delivery3
 
         void SetTrailsEmitting(bool emitting)
         {
+            if (m_trails == null)
+                return;
+
             foreach (TrailRenderer trail in m_trails)
             {
+                if (trail == null)
+                    continue;
+
                 trail.Clear();
                 trail.emitting = emitting;
             }
@@ -139,16 +143,14 @@ namespace Delivery3
                 return;
 
             m_lastServerUpdate = Time.time;
-            m_serverPos = serverPos;
 
             if (!m_hasServerPos)
             {
+                m_hasServerPos = true;
                 transform.position = serverPos;
                 transform.rotation = Quaternion.Euler(0f, rotY, 0f);
                 SetTrailsEmitting(true);
             }
-
-            m_hasServerPos = true;
 
             if (m_useInterpolation)
             {
