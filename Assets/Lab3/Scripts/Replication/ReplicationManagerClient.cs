@@ -186,6 +186,10 @@ namespace Delivery3
                         netPlayer.isMoving = keepIsMoving;
                         netPlayer.shotCount = keepShotCount;
                         netPlayer.ApplyAnimationState();
+
+                        PlayerController localCtrl = go.GetComponent<PlayerController>();
+                        if (localCtrl != null)
+                            localCtrl.Reconcile(target.LogicPosition, netPlayer.lastInput);
                     }
                 }
             }

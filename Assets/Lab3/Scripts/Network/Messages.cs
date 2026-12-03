@@ -24,8 +24,6 @@ namespace Delivery3
             return message;
         }
 
-        // Reads the type byte. 'text' or 'player' is filled depending on it.
-        // Throws on a message that is too short or malformed: the caller drops it.
         public static MsgType Read(byte[] data, out string text, out PlayerDTO2 player)
         {
             text = null;
@@ -61,12 +59,27 @@ namespace Delivery3
             out float rotY,
             out Vector3 dir)
         {
+            int ignoredInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput);
+        }
+
+        public static MsgType Read(
+            byte[] data,
+            out string text,
+            out PlayerDTO2 player,
+            out int objectId,
+            out Vector3 pos,
+            out float rotY,
+            out Vector3 dir,
+            out int inputNumber)
+        {
             text = null;
             player = new PlayerDTO2();
             objectId = 0;
             pos = Vector3.zero;
             rotY = 0f;
             dir = Vector3.zero;
+            inputNumber = -1;
 
             if (data == null || data.Length < 1) throw new InvalidDataException("empty message");
 
@@ -85,10 +98,19 @@ namespace Delivery3
                     break;
 
                 case MsgType.Transform:
-                    byte[] bodyTransform = new byte[data.Length - 5];
-                    Array.Copy(data, 1, bodyTransform, 0, bodyTransform.Length);
-                    Serializer.DeserializeTransform(bodyTransform, out objectId, out pos);
-                    rotY = BitConverter.ToSingle(data, data.Length - 4);
+                    if (data.Length >= 21)
+                    {
+                        byte[] bodyWithInput = new byte[data.Length - 1];
+                        Array.Copy(data, 1, bodyWithInput, 0, bodyWithInput.Length);
+                        Serializer.DeserializeTransformWithInput(bodyWithInput, out objectId, out pos, out rotY, out inputNumber);
+                    }
+                    else
+                    {
+                        byte[] bodyTransform = new byte[data.Length - 5];
+                        Array.Copy(data, 1, bodyTransform, 0, bodyTransform.Length);
+                        Serializer.DeserializeTransform(bodyTransform, out objectId, out pos);
+                        rotY = BitConverter.ToSingle(data, data.Length - 4);
+                    }
                     break;
 
                 case MsgType.Shoot:
@@ -103,14 +125,12 @@ namespace Delivery3
             return type;
         }
 
-        public static byte[] Transform(int objectId, Vector3 pos, float rotY)
+        public static byte[] Transform(int objectId, Vector3 pos, float rotY, int inputNumber = -1)
         {
-            byte[] body = Serializer.SerializeTransform(objectId, pos);
-            byte[] rotBytes = BitConverter.GetBytes(rotY);
-            byte[] message = new byte[1 + body.Length + 4];
+            byte[] body = Serializer.SerializeTransformWithInput(objectId, pos, rotY, inputNumber);
+            byte[] message = new byte[1 + body.Length];
             message[0] = (byte)MsgType.Transform;
             body.CopyTo(message, 1);
-            rotBytes.CopyTo(message, 1 + body.Length);
             return message;
         }
 

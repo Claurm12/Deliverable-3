@@ -72,7 +72,6 @@ public static class Serializer
         return sb.ToString();
     }
 
-    
     public static byte[] SerializeTransform(int objectId, Vector3 pos)
     {
         MemoryStream stream = new MemoryStream();
@@ -93,6 +92,33 @@ public static class Serializer
         float x = reader.ReadSingle();
         float y = reader.ReadSingle();
         float z = reader.ReadSingle();
+        pos = new Vector3(x, y, z);
+    }
+
+    public static byte[] SerializeTransformWithInput(int objectId, Vector3 pos, float rotY, int inputNumber)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+
+        writer.Write(objectId);
+        writer.Write(pos.x);
+        writer.Write(pos.y);
+        writer.Write(pos.z);
+        writer.Write(rotY);
+        writer.Write(inputNumber);
+
+        return stream.ToArray();
+    }
+
+    public static void DeserializeTransformWithInput(byte[] data, out int objectId, out Vector3 pos, out float rotY, out int inputNumber)
+    {
+        BinaryReader reader = new BinaryReader(new MemoryStream(data));
+        objectId = reader.ReadInt32();
+        float x = reader.ReadSingle();
+        float y = reader.ReadSingle();
+        float z = reader.ReadSingle();
+        rotY = reader.ReadSingle();
+        inputNumber = reader.ReadInt32();
         pos = new Vector3(x, y, z);
     }
 

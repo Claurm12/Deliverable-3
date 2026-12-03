@@ -150,6 +150,7 @@ namespace Delivery3
                 Vector3 pos;
                 float rotY;
                 Vector3 dir;
+                int inputNumber;
                 MsgType type;
 
                 try
@@ -161,7 +162,8 @@ namespace Delivery3
                         out objectId,
                         out pos,
                         out rotY,
-                        out dir);
+                        out dir,
+                        out inputNumber);
                 }
                 catch (Exception ex)
                 {
@@ -176,7 +178,7 @@ namespace Delivery3
                 if (type == MsgType.Player)
                     OnPlayerData(e.from, player, dto);
                 else if (type == MsgType.Transform)
-                    OnTransform(e.from, player, objectId, pos, rotY);
+                    OnTransform(e.from, player, objectId, pos, rotY, inputNumber);
                 else if (type == MsgType.Shoot)
                     OnShoot(e.from, player, objectId, pos, dir);
                 else
@@ -383,27 +385,27 @@ namespace Delivery3
             return go;
         }
 
-        public void UpdateTransformFromHost(int objectId, Vector3 pos, float rotY)
+        public void UpdateTransformFromHost(int objectId, Vector3 pos, float rotY, int inputNumber = -1)
         {
             foreach (Player p in m_players)
             {
                 if (NetObject.ComputeId(p.name) == objectId)
                 {
-                    ApplyPlayerTransform(p, objectId, pos, rotY, true);
+                    ApplyPlayerTransform(p, objectId, pos, rotY, inputNumber, true);
                     return;
                 }
             }
         }
 
-        void OnTransform(object from, Player player, int objectId, Vector3 pos, float rotY)
+        void OnTransform(object from, Player player, int objectId, Vector3 pos, float rotY, int inputNumber)
         {
             if (player == null || MatchEnded || objectId != NetObject.ComputeId(player.name))
                 return;
 
-            ApplyPlayerTransform(player, objectId, pos, rotY, false);
+            ApplyPlayerTransform(player, objectId, pos, rotY, inputNumber, false);
         }
 
-        void ApplyPlayerTransform(Player player, int objectId, Vector3 pos, float rotY, bool isLocalHostPlayer)
+        void ApplyPlayerTransform(Player player, int objectId, Vector3 pos, float rotY, int inputNumber, bool isLocalHostPlayer)
         {
             if (MatchEnded)
                 return;
@@ -423,8 +425,6 @@ namespace Delivery3
                     netObj.HasAuthoritativeState = true;
                 }
 
-                // Solo mover el Transform directamente si es el jugador local del Host.
-                // Los jugadores remotos los mueve suavemente ReplicationManagerClient mediante interpolación.
                 if (isLocalHostPlayer)
                 {
                     go.transform.position = pos;
@@ -434,6 +434,9 @@ namespace Delivery3
                 NetPlayer np = go.GetComponent<NetPlayer>();
                 if (np != null)
                 {
+                    if (inputNumber >= 0 && inputNumber > np.lastInput)
+                        np.lastInput = inputNumber;
+
                     if (np.isDead)
                         return;
 
@@ -543,7 +546,7 @@ namespace Delivery3
 
             dir.Normalize();
 
-            if (shooter != null)
+            if (shooter != null && shooterNetPlayer != null)
                 pos = shooterNetPlayer.LogicPosition + dir * 0.8f;
 
             player.nextShotTime = now + NetBullet.Cooldown * 0.8f;

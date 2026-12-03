@@ -10,6 +10,7 @@ namespace Delivery3
         public bool isMoving = false;
         public bool isDead = false;
         public int shotCount = 0;
+        public int lastInput = -1;
 
         private Animator m_animator;
         private int m_lastAppliedShotCount = 0;
@@ -81,6 +82,7 @@ namespace Delivery3
             writer.Write(isMoving);
             writer.Write(isDead);
             writer.Write(shotCount);
+            writer.Write(lastInput);
         }
 
         public override void Read(BinaryReader reader)
@@ -91,6 +93,7 @@ namespace Delivery3
             isMoving = reader.ReadBoolean();
             isDead = reader.ReadBoolean();
             shotCount = reader.ReadInt32();
+            lastInput = reader.ReadInt32();
 
             ApplyAnimationState();
         }
