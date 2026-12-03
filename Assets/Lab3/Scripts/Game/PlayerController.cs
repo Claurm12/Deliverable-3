@@ -40,6 +40,9 @@ namespace Delivery3
         private float m_verticalVelocity = 0f;
         private const float m_gravity = -20f;
         private const float m_jumpForce = 8f;
+        private const int MaxStepsPerFrame = 3;
+        private const float SnapThresholdSq = 2.25f; // 1.5m
+        private const float ReconcileSmooth = 14f;
 
         private int m_nextInput;
         private readonly List<PlayerInput> m_pending = new List<PlayerInput>();
@@ -133,8 +136,20 @@ namespace Delivery3
                 reconciledPos.y = currentPos.y;
             }
 
-            if ((reconciledPos - currentPos).sqrMagnitude > 0.0001f)
+            float errSq = (reconciledPos - currentPos).sqrMagnitude;
+            if (errSq <= 0.0001f)
+                return;
+
+            if (errSq > SnapThresholdSq)
+            {
                 ApplyPositionToBody(reconciledPos);
+            }
+            else
+            {
+                float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
+                Vector3 blended = Vector3.Lerp(currentPos, reconciledPos, t);
+                ApplyPositionToBody(blended);
+            }
         }
 
         void Update()
@@ -147,7 +162,7 @@ namespace Delivery3
             LobbySession session = LobbySession.Instance;
             LobbyClient client = session.Client;
 
-            if (!GameUI.IsTypingInChat && GameUI.ShootRequested)
+            if (!GameUI.IsTypingInChat && Application.isFocused && GameUI.ShootRequested)
             {
                 GameUI.ShootRequested = false;
 
@@ -172,13 +187,22 @@ namespace Delivery3
                     GameManager.Instance.SpawnAndSendBullet(session, client, objectId, spawnPos, shootDir);
                 }
             }
+            else if (!Application.isFocused)
+            {
+                GameUI.ShootRequested = false;
+            }
 
-            m_tickTimer += Time.deltaTime;
-            while (m_tickTimer >= Movement.tick)
+            m_tickTimer += Mathf.Min(Time.deltaTime, Movement.tick * MaxStepsPerFrame);
+            int steps = 0;
+            while (m_tickTimer >= Movement.tick && steps < MaxStepsPerFrame)
             {
                 m_tickTimer -= Movement.tick;
+                steps++;
                 StepClientTick(session, client);
             }
+
+            if (m_tickTimer >= Movement.tick)
+                m_tickTimer = 0f;
         }
 
         void StepClientTick(LobbySession session, LobbyClient client)
@@ -186,7 +210,7 @@ namespace Delivery3
             float h = 0f;
             float v = 0f;
 
-            if (!GameUI.IsTypingInChat)
+            if (!GameUI.IsTypingInChat && Application.isFocused)
             {
                 if (GameUI.MoveW) v += 1f;
                 if (GameUI.MoveS) v -= 1f;
@@ -212,7 +236,7 @@ namespace Delivery3
 
         void FixedUpdate()
         {
-            if (LobbyGUI.NeedsSession() || GameUI.IsTypingInChat) return;
+            if (LobbyGUI.NeedsSession() || GameUI.IsTypingInChat || !Application.isFocused) return;
 
             if (m_netPlayer != null && m_netPlayer.isDead)
             {

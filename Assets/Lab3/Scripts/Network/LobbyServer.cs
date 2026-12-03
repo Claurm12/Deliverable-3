@@ -415,6 +415,12 @@ namespace Delivery3
 
             if (go != null)
             {
+                NetPlayer np = go.GetComponent<NetPlayer>();
+                if (np != null && inputNumber >= 0 && inputNumber <= np.lastInput)
+                {
+                    return;
+                }
+
                 NetObject netObj = go.GetComponent<NetObject>();
                 Vector3 previousPos = netObj != null ? netObj.LogicPosition : go.transform.position;
 
@@ -431,7 +437,6 @@ namespace Delivery3
                     go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
                 }
 
-                NetPlayer np = go.GetComponent<NetPlayer>();
                 if (np != null)
                 {
                     if (inputNumber >= 0 && inputNumber > np.lastInput)
@@ -451,7 +456,6 @@ namespace Delivery3
             if (m_replicationServer != null)
                 m_replicationServer.MarkUpdate(objectId);
         }
-
         public void SpawnNpcs(NpcCrowd crowd)
         {
             if (!Started || m_npcCrowd != null || crowd == null)
@@ -867,6 +871,7 @@ namespace Delivery3
                 Player p = m_players[i];
                 bool isHunter = i == hunterIndex;
                 p.data.playerRole = isHunter ? "Hunter" : "Chased";
+                p.nextShotTime = 0f;
 
                 int prefabType = isHunter ? 0 : GetRandomChasedPrefabType();
                 p.assignedPrefabType = prefabType;
@@ -876,6 +881,17 @@ namespace Delivery3
 
                 if (go != null)
                 {
+                    go.transform.position = new Vector3(UnityEngine.Random.Range(-3f, 3f), 0.5f, 0f);
+                    go.transform.rotation = Quaternion.identity;
+
+                    NetObject netObjComp = go.GetComponent<NetObject>();
+                    if (netObjComp != null)
+                    {
+                        netObjComp.AuthoritativePosition = go.transform.position;
+                        netObjComp.AuthoritativeYaw = 0f;
+                        netObjComp.HasAuthoritativeState = true;
+                    }
+
                     NetPlayer netPlayerComp = go.GetComponent<NetPlayer>();
                     if (netPlayerComp != null)
                     {
@@ -883,6 +899,8 @@ namespace Delivery3
                         netPlayerComp.health = isHunter ? 3 : 1;
                         netPlayerComp.isDead = false;
                         netPlayerComp.isMoving = false;
+                        netPlayerComp.shotCount = 0;
+                        netPlayerComp.lastInput = -1;
                         netPlayerComp.ApplyAnimationState();
                     }
 
@@ -927,12 +945,17 @@ namespace Delivery3
 
         void ResetMatchState()
         {
-            foreach (ServerBullet b in m_bullets)
-                DestroyBullet(b.id);
+            if (m_linkingContext != null)
+                m_linkingContext.Clear();
+
+            m_replicationServer = m_linkingContext != null
+                ? new ReplicationManagerServer(m_linkingContext)
+                : null;
 
             m_bullets.Clear();
             m_npcCrowd = null;
             m_taskMatch = null;
+            m_tickTimer = 0f;
             MatchResult = "";
             MatchEnded = false;
             Started = false;

@@ -17,6 +17,13 @@ namespace Delivery3
         Thread m_thread;
         volatile bool m_running;
         float m_lastJoin;
+        NetworkSimulator m_simulator;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            m_simulator = NetworkSimulator.CreateDedicated(gameObject);
+        }
 
         public override void Connect()
         {
@@ -32,8 +39,13 @@ namespace Delivery3
             m_running = true;
             m_lastHeard = m_lastJoin = Time.realtimeSinceStartup;
 
+            if (m_simulator == null)
+                m_simulator = NetworkSimulator.CreateDedicated(gameObject);
+            m_simulator.ResetStats();
+            m_simulator.ClearQueue();
+
             // The first SendTo gives the socket its local port. Only then can ReceiveFrom run.
-            SendBytes(JoinMessage());
+            SendRaw(JoinMessage());
             m_thread = new Thread(ReceiveLoop) { IsBackground = true };
             m_thread.Start();
         }
@@ -63,6 +75,9 @@ namespace Delivery3
 
         protected override void Update()
         {
+            if (m_simulator != null)
+                m_simulator.FlushReady(DispatchSimulatedPacket);
+
             base.Update();
             if (!m_running) return;
 
@@ -77,7 +92,12 @@ namespace Delivery3
                              : "No answer from " + serverIp + ":" + port);
         }
 
-        protected override void SendBytes(byte[] message)
+        void DispatchSimulatedPacket(object target, byte[] message)
+        {
+            SendRaw(message);
+        }
+
+        void SendRaw(byte[] message)
         {
             Socket s = m_socket;
             if (s == null) return;
@@ -86,13 +106,33 @@ namespace Delivery3
             catch (ObjectDisposedException) { }
         }
 
+        protected override void SendBytes(byte[] message)
+        {
+            if (m_simulator != null)
+                m_simulator.Enqueue(message, null, DispatchSimulatedPacket);
+            else
+                SendRaw(message);
+        }
+
         protected override void CloseSocket()
         {
             m_running = false;
+            if (m_simulator != null)
+                m_simulator.ClearQueue();
+
             Socket s = m_socket; m_socket = null;
             if (s != null) try { s.Close(); } catch { }
             if (m_thread != null) m_thread.Join(500);
             m_thread = null;
+        }
+
+        void OnDestroy()
+        {
+            if (m_simulator != null)
+            {
+                Destroy(m_simulator);
+                m_simulator = null;
+            }
         }
 
         public override void SendCustomBytes(byte[] payload)

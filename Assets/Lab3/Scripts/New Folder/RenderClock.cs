@@ -22,13 +22,22 @@ namespace Delivery3
 
         public void OnPacket(int tick)
         {
-            NewestTick = tick;
-            float target = tick - DelayTicks;
+            if (tick > NewestTick)
+                NewestTick = tick;
 
-            if (!m_hasPacket || Mathf.Abs(RenderTick - target) > DelayTicks)
+            float target = NewestTick - DelayTicks;
+
+            if (!m_hasPacket)
             {
                 RenderTick = target;
                 m_hasPacket = true;
+                return;
+            }
+
+            float diff = target - RenderTick;
+            if (Mathf.Abs(diff) > DelayTicks * 2.5f)
+            {
+                RenderTick = Mathf.Lerp(RenderTick, target, 0.35f);
             }
         }
 
@@ -37,7 +46,19 @@ namespace Delivery3
             if (!m_hasPacket)
                 return;
 
-            RenderTick += deltaTime / TickDuration;
+            float target = NewestTick - DelayTicks;
+            float desiredSpeed = 1f;
+
+            float error = target - RenderTick;
+            if (Mathf.Abs(error) > 0.1f)
+            {
+                desiredSpeed = Mathf.Clamp(1f + error * 0.25f, 0.75f, 1.25f);
+            }
+
+            RenderTick += (deltaTime / TickDuration) * desiredSpeed;
+
+            if (RenderTick > NewestTick)
+                RenderTick = NewestTick;
         }
     }
 }

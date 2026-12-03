@@ -5,6 +5,8 @@ namespace Delivery3
     public class GameUI : MonoBehaviour
     {
         string m_chatInput = "";
+        NetworkSimulator m_cachedSim;
+        LobbyClient m_cachedClient;
 
         public static bool MoveW { get; private set; }
         public static bool MoveS { get; private set; }
@@ -169,6 +171,16 @@ namespace Delivery3
             };
         }
 
+        NetworkSimulator GetSimulator(LobbyClient client)
+        {
+            if (m_cachedSim == null || m_cachedClient != client)
+            {
+                m_cachedClient = client;
+                m_cachedSim = FindObjectOfType<NetworkSimulator>();
+            }
+            return m_cachedSim;
+        }
+
         void OnGUI()
         {
             IsTypingInChat = (GUI.GetNameOfFocusedControl() == "chat");
@@ -269,8 +281,8 @@ namespace Delivery3
 
             GUILayout.EndArea();
 
-            float infoW = 310f;
-            float infoH = 128f;
+            float infoW = 330f;
+            float infoH = 136f;
             Rect infoRect = new Rect(16f, 14f, infoW, infoH);
 
             GUI.DrawTexture(new Rect(infoRect.x + 6f, infoRect.y + 8f, infoRect.width, infoRect.height), m_shadowTex);
@@ -278,12 +290,44 @@ namespace Delivery3
 
             GUILayout.Label("<color=#FFD166>GAME (" + session.protocol + ")</color>  " + client.RoomInfo, m_infoLabelStyle);
             string pingStr = client.PingMs < 0 ? "-" : client.PingMs + " ms";
-            GUILayout.Label("Players: " + string.Join(", ", client.Players) + "  |  " + pingStr, m_chatLineStyle);
-            GUILayout.Space(8);
-            if (GUILayout.Button(session.IsHost ? "End game" : "Leave", m_leaveBtnStyle, GUILayout.Height(34)))
+            NetworkSimulator sim = GetSimulator(client);
+            string lossStr = sim != null
+                ? sim.ActualLossPercent.ToString("0.0") + "% (" + sim.DroppedPackets + "/" + sim.SentPackets + ")"
+                : "-";
+            GUILayout.Label("Players: " + string.Join(", ", client.Players) + "  |  RTT: " + pingStr, m_chatLineStyle);
+            GUILayout.Label("Loss: " + lossStr, m_chatLineStyle);
+            GUILayout.Space(6);
+            if (GUILayout.Button(session.IsHost ? "End game" : "Leave", m_leaveBtnStyle, GUILayout.Height(32)))
                 client.Leave();
 
             GUILayout.EndArea();
+
+            if (sim != null)
+            {
+                float simW = 290f;
+                float simH = 128f;
+                Rect simRect = new Rect(Screen.width - simW - 16f, 100f, simW, simH);
+
+                GUI.DrawTexture(new Rect(simRect.x + 6f, simRect.y + 8f, simRect.width, simRect.height), m_shadowTex);
+                GUILayout.BeginArea(simRect, m_panelStyle);
+
+                GUILayout.Label("<color=#FFD166>NET SIMULATOR</color>  RTT: " + pingStr + " | Loss: " + lossStr, m_controlsStyle);
+                GUILayout.Label("Lat: " + Mathf.RoundToInt(sim.latencyMs) + "ms | Jit: " + Mathf.RoundToInt(sim.jitterMs) + "ms | Drop: " + Mathf.RoundToInt(sim.packetLossPercent) + "%", m_chatLineStyle);
+                GUILayout.Space(6);
+
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("100/30/10%", m_sendBtnStyle, GUILayout.Height(28)))
+                    NetworkSimulator.SetPresetAll(100f, 30f, 10f);
+                GUILayout.Space(6);
+                if (GUILayout.Button("Off (0)", m_leaveBtnStyle, GUILayout.Width(76), GUILayout.Height(28)))
+                    NetworkSimulator.SetPresetAll(0f, 0f, 0f);
+                GUILayout.Space(6);
+                if (GUILayout.Button("Reset", m_sendBtnStyle, GUILayout.Width(64), GUILayout.Height(28)))
+                    NetworkSimulator.ResetStatsAll();
+                GUILayout.EndHorizontal();
+
+                GUILayout.EndArea();
+            }
 
             float chatW = 370f;
             float chatH = 200f;

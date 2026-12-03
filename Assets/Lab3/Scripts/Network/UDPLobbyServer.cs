@@ -15,12 +15,18 @@ namespace Delivery3
         Socket m_socket;
         Thread m_thread;
         volatile bool m_running;
+        NetworkSimulator m_simulator;
 
         public override bool IsRunning { get { return m_running; } }
 
         public override bool StartServer()
         {
             base.StartServer();
+            if (m_simulator == null)
+                m_simulator = NetworkSimulator.CreateDedicated(gameObject);
+            m_simulator.ResetStats();
+            m_simulator.ClearQueue();
+
             try
             {
                 m_socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -45,6 +51,9 @@ namespace Delivery3
         {
             if (!m_running) return;
             m_running = false;
+            if (m_simulator != null)
+                m_simulator.ClearQueue();
+
             try { m_socket.Close(); } catch { }   // unblocks ReceiveFrom()
             m_socket = null;
             if (m_thread != null) m_thread.Join(500);
@@ -52,7 +61,15 @@ namespace Delivery3
             Log("[SERVER] Stopped");
         }
 
-        void OnDestroy() { StopServer(); }
+        void OnDestroy()
+        {
+            StopServer();
+            if (m_simulator != null)
+            {
+                Destroy(m_simulator);
+                m_simulator = null;
+            }
+        }
 
         // ------------------------------------------------------------------------ network thread
 
@@ -66,16 +83,15 @@ namespace Delivery3
                 try { received = m_socket.ReceiveFrom(buffer, ref from); }
                 catch (SocketException e)
                 {
-                   
                     if (e.SocketErrorCode == SocketError.ConnectionReset) continue;
                     return;
                 }
                 catch (ObjectDisposedException) { return; }
                 catch (NullReferenceException) { return; }
 
-                byte[] payload = new byte[received]; 
-                    Array.Copy(buffer, payload, received);
-                    m_inbox.Enqueue(new NetEvent { from = from, data = payload });
+                byte[] payload = new byte[received];
+                Array.Copy(buffer, payload, received);
+                m_inbox.Enqueue(new NetEvent { from = from, data = payload });
             }
         }
 
@@ -83,6 +99,9 @@ namespace Delivery3
 
         protected override void Update()
         {
+            if (m_simulator != null)
+                m_simulator.FlushReady(DispatchSimulatedPacket);
+
             base.Update();
 
             float now = Time.realtimeSinceStartup;
@@ -90,15 +109,28 @@ namespace Delivery3
                 if (now - p.lastSeen > timeoutSeconds) { RemovePlayer(p, "timed out"); break; }
         }
 
+        void DispatchSimulatedPacket(object connection, byte[] message)
+        {
+            SendRaw(connection, message);
+        }
+
+        void SendRaw(object connection, byte[] message)
+        {
+            Socket s = m_socket;
+            if (s == null || connection == null) return;
+            try { s.SendTo(message, (EndPoint)connection); }
+            catch (SocketException) { }
+            catch (ObjectDisposedException) { }
+        }
+
         // ---------------------------------------------------------------------------- transport
 
         protected override void Send(object connection, byte[] message)
         {
-            Socket s = m_socket;
-            if (s == null) return;
-            try { s.SendTo(message, (EndPoint)connection); }
-            catch (SocketException) { }
-            catch (ObjectDisposedException) { }
+            if (m_simulator != null)
+                m_simulator.Enqueue(message, connection, DispatchSimulatedPacket);
+            else
+                SendRaw(connection, message);
         }
 
         protected override void Drop(object connection) { }
