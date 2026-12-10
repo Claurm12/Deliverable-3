@@ -1,4 +1,4 @@
-# ***Deliverable-3***
+# ***Final Deliverable***
 Documentación de la primera interacción del proyecto
 # ***Documentación***
 
@@ -51,10 +51,15 @@ Se mantiene el lag bajo pasando todas las acciones del juego por udp, mientras q
 ## **Contribución de cada miembro del equipo**
 | **Miembro** | **Tareas realizadas** | 
 | ------------- | ------------- |
-| *Claudia Ruiz* | - Creación Proyecto Unity base <br> - Aparecen todos los jugadores <br> - Borrar jugador <br> - Movimiento jugador <br> - Asignación de roles <br> - Asignación colores por rol a los jugadores|
-| *Víctor González* |- Creación Proyecto Unity base <br>- Readme <br> - Jugador no se mueve mientras se usa el chat <br> - El jugador salta <br> - El jugador dispara <br> - Limpieza de código <br> - Limpieza Ui <br> - Arreglo bug textura colores jugadores|
+| *Claudia Ruiz* | - <br>|
+| *Víctor González* |- <br>|
+| *Saüc Pellejero* |- <br>|
+| *Martí Mach* |-  <br>|
+
 
 ## **Authors**
 
 - ***Cluadia Ruiz*** [@Claurm12](https://www.github.com/Claurm12)
 - ***Víctor González*** [@TheWolfG145](https://www.github.com/TheWolfG145)
+- ***Saüc Pellejero*** [@ZReiNa](https://github.com/ZReiNa)
+- ***Martí Mach*** [@0psycada](https://github.com/0psycada)
