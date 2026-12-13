@@ -151,6 +151,7 @@ public static class Serializer
         pos = new Vector3(px, py, pz);
         dir = new Vector3(dx, dy, dz);
     }
+
     public static byte[] SerializeInput(int objectId, int inputNumber, float x, float z, float yaw, bool jump)
     {
         MemoryStream stream = new MemoryStream();
@@ -175,5 +176,50 @@ public static class Serializer
         z = reader.ReadSingle();
         yaw = reader.ReadSingle();
         jump = reader.ReadBoolean();
+    }
+
+    public static byte[] SerializeInputs(int objectId, IList<Delivery3.PlayerInput> inputs)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+
+        writer.Write(objectId);
+        int count = inputs != null ? inputs.Count : 0;
+        writer.Write(count);
+
+        for (int i = 0; i < count; i++)
+        {
+            Delivery3.PlayerInput inp = inputs[i];
+            writer.Write(inp.number);
+            writer.Write(inp.x);
+            writer.Write(inp.z);
+            writer.Write(inp.yaw);
+            writer.Write(inp.jump);
+        }
+
+        return stream.ToArray();
+    }
+
+    public static void DeserializeInputs(byte[] data, out int objectId, out Delivery3.PlayerInput[] inputs)
+    {
+        BinaryReader reader = new BinaryReader(new MemoryStream(data));
+        objectId = reader.ReadInt32();
+        int count = reader.ReadInt32();
+
+        if (count < 0 || count > 128)
+            throw new InvalidDataException("Invalid input count: " + count);
+
+        inputs = new Delivery3.PlayerInput[count];
+        for (int i = 0; i < count; i++)
+        {
+            inputs[i] = new Delivery3.PlayerInput
+            {
+                number = reader.ReadInt32(),
+                x = reader.ReadSingle(),
+                z = reader.ReadSingle(),
+                yaw = reader.ReadSingle(),
+                jump = reader.ReadBoolean()
+            };
+        }
     }
 }

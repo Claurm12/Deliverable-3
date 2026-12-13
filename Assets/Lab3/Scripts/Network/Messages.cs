@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -34,6 +35,15 @@ namespace Delivery3
                 input.yaw,
                 input.jump);
 
+            byte[] message = new byte[1 + body.Length];
+            message[0] = (byte)MsgType.Input;
+            body.CopyTo(message, 1);
+            return message;
+        }
+
+        public static byte[] Input(int objectId, IList<PlayerInput> inputs)
+        {
+            byte[] body = Serializer.SerializeInputs(objectId, inputs);
             byte[] message = new byte[1 + body.Length];
             message[0] = (byte)MsgType.Input;
             body.CopyTo(message, 1);
@@ -104,7 +114,8 @@ namespace Delivery3
         {
             int ignoredInput;
             PlayerInput ignoredPlayerInput;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput);
+            PlayerInput[] ignoredPlayerInputs;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out ignoredPlayerInputs);
         }
 
         public static MsgType Read(
@@ -118,7 +129,8 @@ namespace Delivery3
             out int inputNumber)
         {
             PlayerInput ignoredPlayerInput;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out inputNumber, out ignoredPlayerInput);
+            PlayerInput[] ignoredPlayerInputs;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out inputNumber, out ignoredPlayerInput, out ignoredPlayerInputs);
         }
 
         public static MsgType Read(
@@ -132,7 +144,23 @@ namespace Delivery3
             out PlayerInput input)
         {
             int ignoredInput;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out input);
+            PlayerInput[] ignoredPlayerInputs;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out input, out ignoredPlayerInputs);
+        }
+
+        public static MsgType Read(
+            byte[] data,
+            out string text,
+            out PlayerDTO2 player,
+            out int objectId,
+            out Vector3 pos,
+            out float rotY,
+            out Vector3 dir,
+            out PlayerInput[] inputs)
+        {
+            int ignoredInput;
+            PlayerInput ignoredPlayerInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out inputs);
         }
 
         public static MsgType Read(
@@ -144,7 +172,8 @@ namespace Delivery3
             out float rotY,
             out Vector3 dir,
             out int inputNumber,
-            out PlayerInput input)
+            out PlayerInput input,
+            out PlayerInput[] inputs)
         {
             text = null;
             player = new PlayerDTO2();
@@ -154,6 +183,7 @@ namespace Delivery3
             dir = Vector3.zero;
             inputNumber = -1;
             input = default;
+            inputs = null;
 
             if (data == null || data.Length < 1) throw new InvalidDataException("empty message");
 
@@ -196,14 +226,9 @@ namespace Delivery3
                 case MsgType.Input:
                     byte[] bodyInput = new byte[data.Length - 1];
                     Array.Copy(data, 1, bodyInput, 0, bodyInput.Length);
-                    Serializer.DeserializeInput(
-                        bodyInput,
-                        out objectId,
-                        out input.number,
-                        out input.x,
-                        out input.z,
-                        out input.yaw,
-                        out input.jump);
+                    Serializer.DeserializeInputs(bodyInput, out objectId, out inputs);
+                    if (inputs != null && inputs.Length > 0)
+                        input = inputs[inputs.Length - 1];
                     break;
 
                 default:

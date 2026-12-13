@@ -76,6 +76,7 @@ namespace Delivery3
         private float m_nextShotTime;
         private float m_verticalVelocity;
         private const int MaxStepsPerFrame = 3;
+        private const int MaxRedundantInputs = 15;
         private const float DeadzoneSq = 0.02f;
         private const float SnapThresholdSq = 9.0f;
         private const float ReconcileSmooth = 10f;
@@ -158,10 +159,17 @@ namespace Delivery3
             return input;
         }
 
-        public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput)
+        public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput, float serverVerticalVelocity = 0f)
         {
             if (lastInput < 0)
+            {
+                if (m_pending.Count == 0)
+                {
+                    ApplyStateToBody(serverPosition, serverYaw);
+                    m_verticalVelocity = serverVerticalVelocity;
+                }
                 return;
+            }
 
             m_pending.RemoveAll(i => i.number <= lastInput);
 
@@ -169,30 +177,30 @@ namespace Delivery3
             {
                 position = serverPosition,
                 yaw = serverYaw,
-                verticalVelocity = 0f
+                verticalVelocity = serverVerticalVelocity
             };
 
             foreach (PlayerInput input in m_pending)
                 state = Movement.Step(state, input);
 
             Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-            Vector3 horizontalDelta = new Vector3(state.position.x - currentPos.x, 0f, state.position.z - currentPos.z);
-            float errSq = horizontalDelta.sqrMagnitude;
+            Vector3 delta = state.position - currentPos;
+            float errSq = delta.sqrMagnitude;
 
             if (errSq <= DeadzoneSq)
                 return;
 
-            Vector3 targetPos = new Vector3(state.position.x, currentPos.y, state.position.z);
+            m_verticalVelocity = state.verticalVelocity;
 
             if (errSq > SnapThresholdSq)
             {
-                ApplyStateToBody(targetPos, state.yaw);
+                ApplyStateToBody(state.position, state.yaw);
             }
             else
             {
                 float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
-                Vector3 blendedPos = Vector3.Lerp(currentPos, targetPos, t);
-                ApplyStateToBody(blendedPos, transform.eulerAngles.y);
+                Vector3 blendedPos = Vector3.Lerp(currentPos, state.position, t);
+                ApplyStateToBody(blendedPos, state.yaw);
             }
         }
 
@@ -277,7 +285,9 @@ namespace Delivery3
             }
             else if (client != null)
             {
-                byte[] packet = Messages.Input(objectId, input);
+                int start = Mathf.Max(0, m_pending.Count - MaxRedundantInputs);
+                List<PlayerInput> batch = m_pending.GetRange(start, m_pending.Count - start);
+                byte[] packet = Messages.Input(objectId, batch);
                 client.SendCustomBytes(packet);
             }
         }

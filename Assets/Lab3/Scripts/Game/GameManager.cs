@@ -64,8 +64,8 @@ namespace Delivery3
                     myPlayerObject = Instantiate(prefabToSpawn);
                     myPlayerObject.name = "Player_" + myName;
 
-                    float startX = UnityEngine.Random.Range(-3f, 3f);
-                    myPlayerObject.transform.position = new Vector3(startX, 0.5f, 0f);
+                    myPlayerObject.transform.position = new Vector3(0f, 0.5f, 0f);
+                    myPlayerObject.transform.rotation = Quaternion.identity;
 
                     NetObject netObj = myPlayerObject.GetComponent<NetObject>();
                     if (netObj == null)

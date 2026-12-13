@@ -157,7 +157,7 @@ namespace Delivery3
                 Vector3 pos;
                 float rotY;
                 Vector3 dir;
-                PlayerInput input;
+                PlayerInput[] inputs;
                 MsgType type;
 
                 try
@@ -170,7 +170,7 @@ namespace Delivery3
                         out pos,
                         out rotY,
                         out dir,
-                        out input);
+                        out inputs);
                 }
                 catch (Exception ex)
                 {
@@ -185,7 +185,7 @@ namespace Delivery3
                 if (type == MsgType.Player)
                     OnPlayerData(e.from, player, dto);
                 else if (type == MsgType.Input)
-                    OnInput(e.from, player, objectId, input);
+                    OnInputs(e.from, player, objectId, inputs);
                 else if (type == MsgType.Shoot)
                     OnShoot(e.from, player, objectId, pos, dir);
                 else
@@ -421,12 +421,15 @@ namespace Delivery3
             }
         }
 
-        void OnInput(object from, Player player, int objectId, PlayerInput input)
+        void OnInputs(object from, Player player, int objectId, PlayerInput[] inputs)
         {
-            if (player == null || MatchEnded || objectId != NetObject.ComputeId(player.name))
+            if (player == null || MatchEnded || inputs == null || objectId != NetObject.ComputeId(player.name))
                 return;
 
-            SimulatePlayerInput(player, objectId, input, false);
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                SimulatePlayerInput(player, objectId, inputs[i], false);
+            }
         }
 
         void SimulatePlayerInput(Player player, int objectId, PlayerInput input, bool isLocalHostPlayer)
@@ -470,6 +473,7 @@ namespace Delivery3
             if (np != null)
             {
                 np.lastInput = input.number;
+                np.verticalVelocity = next.verticalVelocity;
                 np.isMoving = new Vector2(input.x, input.z).sqrMagnitude > 0.01f;
                 np.ApplyAnimationState();
             }
@@ -933,6 +937,7 @@ namespace Delivery3
                         netPlayerComp.isMoving = false;
                         netPlayerComp.shotCount = 0;
                         netPlayerComp.lastInput = -1;
+                        netPlayerComp.verticalVelocity = 0f;
                         netPlayerComp.ApplyAnimationState();
                     }
 

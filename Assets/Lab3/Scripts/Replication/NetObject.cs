@@ -6,7 +6,7 @@ namespace Delivery3
     public class NetObject : MonoBehaviour
     {
         public int id;
-        public byte type;       // prefab index
+        public byte type;
 
         public virtual bool InterpolateTransform => true;
 
@@ -76,6 +76,10 @@ namespace Delivery3
         {
             Vector3 pos = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             float yaw = reader.ReadSingle();
+
+            AuthoritativePosition = pos;
+            AuthoritativeYaw = yaw;
+            HasAuthoritativeState = true;
 
             if (m_useInterpolation)
             {
