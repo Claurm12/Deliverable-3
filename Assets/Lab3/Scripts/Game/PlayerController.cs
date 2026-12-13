@@ -184,23 +184,32 @@ namespace Delivery3
                 state = Movement.Step(state, input);
 
             Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-            Vector3 delta = state.position - currentPos;
-            float errSq = delta.sqrMagnitude;
+            Vector2 horizDelta = new Vector2(state.position.x - currentPos.x, state.position.z - currentPos.z);
+            float horizErrSq = horizDelta.sqrMagnitude;
 
-            if (errSq <= DeadzoneSq)
+            float vertErr = Mathf.Abs(state.position.y - currentPos.y);
+
+            if (horizErrSq <= DeadzoneSq && vertErr <= 0.15f)
                 return;
 
-            m_verticalVelocity = state.verticalVelocity;
+           float targetY = vertErr > 0.15f ? state.position.y : currentPos.y;
+            if (vertErr > 0.15f)
+                m_verticalVelocity = state.verticalVelocity;
 
-            if (errSq > SnapThresholdSq)
+            if (horizErrSq > SnapThresholdSq)
             {
-                ApplyStateToBody(state.position, state.yaw);
+                ApplyStateToBody(new Vector3(state.position.x, targetY, state.position.z), state.yaw);
+            }
+            else if (horizErrSq > DeadzoneSq)
+            {
+                float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
+                float blendedX = Mathf.Lerp(currentPos.x, state.position.x, t);
+                float blendedZ = Mathf.Lerp(currentPos.z, state.position.z, t);
+                ApplyStateToBody(new Vector3(blendedX, targetY, blendedZ), state.yaw);
             }
             else
             {
-                float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
-                Vector3 blendedPos = Vector3.Lerp(currentPos, state.position, t);
-                ApplyStateToBody(blendedPos, state.yaw);
+                ApplyStateToBody(new Vector3(currentPos.x, targetY, currentPos.z), transform.eulerAngles.y);
             }
         }
 
