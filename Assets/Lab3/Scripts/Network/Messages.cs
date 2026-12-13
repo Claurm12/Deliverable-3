@@ -24,6 +24,49 @@ namespace Delivery3
             return message;
         }
 
+        public static byte[] Input(int objectId, PlayerInput input)
+        {
+            byte[] body = Serializer.SerializeInput(
+                objectId,
+                input.number,
+                input.x,
+                input.z,
+                input.yaw,
+                input.jump);
+
+            byte[] message = new byte[1 + body.Length];
+            message[0] = (byte)MsgType.Input;
+            body.CopyTo(message, 1);
+            return message;
+        }
+
+        public static byte[] Transform(int objectId, Vector3 pos, float rotY, int inputNumber = -1)
+        {
+            byte[] body = Serializer.SerializeTransformWithInput(objectId, pos, rotY, inputNumber);
+            byte[] message = new byte[1 + body.Length];
+            message[0] = (byte)MsgType.Transform;
+            body.CopyTo(message, 1);
+            return message;
+        }
+
+        public static byte[] Transform(int objectId, Vector3 pos)
+        {
+            byte[] body = Serializer.SerializeTransform(objectId, pos);
+            byte[] message = new byte[1 + body.Length];
+            message[0] = (byte)MsgType.Transform;
+            body.CopyTo(message, 1);
+            return message;
+        }
+
+        public static byte[] Shoot(int objectId, Vector3 pos, Vector3 dir)
+        {
+            byte[] body = Serializer.SerializeShoot(objectId, pos, dir);
+            byte[] message = new byte[1 + body.Length];
+            message[0] = (byte)MsgType.Shoot;
+            body.CopyTo(message, 1);
+            return message;
+        }
+
         public static MsgType Read(byte[] data, out string text, out PlayerDTO2 player)
         {
             text = null;
@@ -60,7 +103,8 @@ namespace Delivery3
             out Vector3 dir)
         {
             int ignoredInput;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput);
+            PlayerInput ignoredPlayerInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput);
         }
 
         public static MsgType Read(
@@ -73,6 +117,35 @@ namespace Delivery3
             out Vector3 dir,
             out int inputNumber)
         {
+            PlayerInput ignoredPlayerInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out inputNumber, out ignoredPlayerInput);
+        }
+
+        public static MsgType Read(
+            byte[] data,
+            out string text,
+            out PlayerDTO2 player,
+            out int objectId,
+            out Vector3 pos,
+            out float rotY,
+            out Vector3 dir,
+            out PlayerInput input)
+        {
+            int ignoredInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out input);
+        }
+
+        public static MsgType Read(
+            byte[] data,
+            out string text,
+            out PlayerDTO2 player,
+            out int objectId,
+            out Vector3 pos,
+            out float rotY,
+            out Vector3 dir,
+            out int inputNumber,
+            out PlayerInput input)
+        {
             text = null;
             player = new PlayerDTO2();
             objectId = 0;
@@ -80,6 +153,7 @@ namespace Delivery3
             rotY = 0f;
             dir = Vector3.zero;
             inputNumber = -1;
+            input = default;
 
             if (data == null || data.Length < 1) throw new InvalidDataException("empty message");
 
@@ -119,37 +193,23 @@ namespace Delivery3
                     Serializer.DeserializeShoot(bodyShoot, out objectId, out pos, out dir);
                     break;
 
+                case MsgType.Input:
+                    byte[] bodyInput = new byte[data.Length - 1];
+                    Array.Copy(data, 1, bodyInput, 0, bodyInput.Length);
+                    Serializer.DeserializeInput(
+                        bodyInput,
+                        out objectId,
+                        out input.number,
+                        out input.x,
+                        out input.z,
+                        out input.yaw,
+                        out input.jump);
+                    break;
+
                 default:
                     throw new InvalidDataException("unknown message type " + data[0]);
             }
             return type;
-        }
-
-        public static byte[] Transform(int objectId, Vector3 pos, float rotY, int inputNumber = -1)
-        {
-            byte[] body = Serializer.SerializeTransformWithInput(objectId, pos, rotY, inputNumber);
-            byte[] message = new byte[1 + body.Length];
-            message[0] = (byte)MsgType.Transform;
-            body.CopyTo(message, 1);
-            return message;
-        }
-
-        public static byte[] Transform(int objectId, Vector3 pos)
-        {
-            byte[] body = Serializer.SerializeTransform(objectId, pos);
-            byte[] message = new byte[1 + body.Length];
-            message[0] = (byte)MsgType.Transform;
-            body.CopyTo(message, 1);
-            return message;
-        }
-
-        public static byte[] Shoot(int objectId, Vector3 pos, Vector3 dir)
-        {
-            byte[] body = Serializer.SerializeShoot(objectId, pos, dir);
-            byte[] message = new byte[1 + body.Length];
-            message[0] = (byte)MsgType.Shoot;
-            body.CopyTo(message, 1);
-            return message;
         }
     }
 }

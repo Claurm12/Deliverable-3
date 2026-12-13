@@ -151,4 +151,29 @@ public static class Serializer
         pos = new Vector3(px, py, pz);
         dir = new Vector3(dx, dy, dz);
     }
+    public static byte[] SerializeInput(int objectId, int inputNumber, float x, float z, float yaw, bool jump)
+    {
+        MemoryStream stream = new MemoryStream();
+        BinaryWriter writer = new BinaryWriter(stream);
+
+        writer.Write(objectId);
+        writer.Write(inputNumber);
+        writer.Write(x);
+        writer.Write(z);
+        writer.Write(yaw);
+        writer.Write(jump);
+
+        return stream.ToArray();
+    }
+
+    public static void DeserializeInput(byte[] data, out int objectId, out int inputNumber, out float x, out float z, out float yaw, out bool jump)
+    {
+        BinaryReader reader = new BinaryReader(new MemoryStream(data));
+        objectId = reader.ReadInt32();
+        inputNumber = reader.ReadInt32();
+        x = reader.ReadSingle();
+        z = reader.ReadSingle();
+        yaw = reader.ReadSingle();
+        jump = reader.ReadBoolean();
+    }
 }

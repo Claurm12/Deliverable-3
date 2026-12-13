@@ -136,7 +136,7 @@ namespace Delivery3
                     continue;
 
                 PlayerController otherCtrl = otherObj.GetComponent<PlayerController>();
-                if (otherCtrl != null)
+                if (otherCtrl != null && otherCtrl.enabled)
                     otherCtrl.enabled = false;
             }
         }
@@ -147,7 +147,9 @@ namespace Delivery3
             if (ctrl == null)
                 ctrl = playerObj.AddComponent<PlayerController>();
 
-            ctrl.enabled = true;
+            if (!ctrl.enabled)
+                ctrl.enabled = true;
+
             ctrl.objectId = m_myObjectId;
 
             NetPlayer netPlayer = playerObj.GetComponent<NetPlayer>();
@@ -155,8 +157,8 @@ namespace Delivery3
                 netPlayer.SetIsLocalPlayer(true);
 
             Rigidbody rb = playerObj.GetComponent<Rigidbody>();
-            if (rb != null)
-                rb.isKinematic = false;
+            if (rb != null && !rb.isKinematic)
+                rb.isKinematic = true;
 
             CameraControl cam = FindObjectOfType<CameraControl>();
             if (cam != null && cam.target != playerObj.transform)

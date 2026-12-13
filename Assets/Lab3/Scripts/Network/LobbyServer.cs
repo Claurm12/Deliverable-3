@@ -25,6 +25,7 @@ namespace Delivery3
             public int pingMs = -1;
             public float lastSeen;
             public float nextShotTime;
+            public float verticalVelocity;
             public int assignedPrefabType = 1;
 
             public string name
@@ -110,9 +111,15 @@ namespace Delivery3
             LocalHostIP = GetLocalHostIP();
             Log("[SERVER] Local IP: " + LocalHostIP + ":" + port);
 
-            m_linkingContext = gameObject.GetComponent<LinkingContext>();
+            Transform serverCtxTransform = transform.Find("ServerLinkingContext");
+            GameObject serverCtxGo = serverCtxTransform != null
+                ? serverCtxTransform.gameObject
+                : new GameObject("ServerLinkingContext");
+            serverCtxGo.transform.SetParent(transform, false);
+
+            m_linkingContext = serverCtxGo.GetComponent<LinkingContext>();
             if (m_linkingContext == null)
-                m_linkingContext = gameObject.AddComponent<LinkingContext>();
+                m_linkingContext = serverCtxGo.AddComponent<LinkingContext>();
 
             m_replicationServer = new ReplicationManagerServer(m_linkingContext);
             return true;
@@ -150,7 +157,7 @@ namespace Delivery3
                 Vector3 pos;
                 float rotY;
                 Vector3 dir;
-                int inputNumber;
+                PlayerInput input;
                 MsgType type;
 
                 try
@@ -163,7 +170,7 @@ namespace Delivery3
                         out pos,
                         out rotY,
                         out dir,
-                        out inputNumber);
+                        out input);
                 }
                 catch (Exception ex)
                 {
@@ -177,8 +184,8 @@ namespace Delivery3
 
                 if (type == MsgType.Player)
                     OnPlayerData(e.from, player, dto);
-                else if (type == MsgType.Transform)
-                    OnTransform(e.from, player, objectId, pos, rotY, inputNumber);
+                else if (type == MsgType.Input)
+                    OnInput(e.from, player, objectId, input);
                 else if (type == MsgType.Shoot)
                     OnShoot(e.from, player, objectId, pos, dir);
                 else
@@ -332,6 +339,16 @@ namespace Delivery3
             return UnityEngine.Random.Range(1, networkPrefabs.Length);
         }
 
+        static void HideServerVisuals(GameObject go)
+        {
+            if (go == null)
+                return;
+
+            Renderer[] renderers = go.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+                renderers[i].enabled = false;
+        }
+
         GameObject EnsureServerObject(int id, int prefabType)
         {
             if (networkPrefabs == null || networkPrefabs.Length == 0)
@@ -365,6 +382,7 @@ namespace Delivery3
 
             go = Instantiate(networkPrefabs[validType], oldPos, oldRot);
             go.name = "ServerPlayer_" + id + "_Type" + validType;
+            DontDestroyOnLoad(go);
 
             NetObject n = go.GetComponent<NetObject>();
             if (n == null)
@@ -372,6 +390,10 @@ namespace Delivery3
 
             n.id = id;
             n.type = (byte)validType;
+
+            PlayerController ctrl = go.GetComponent<PlayerController>();
+            if (ctrl != null)
+                ctrl.enabled = false;
 
             Rigidbody body = go.GetComponent<Rigidbody>();
             if (body != null)
@@ -381,81 +403,81 @@ namespace Delivery3
             if (animator != null)
                 animator.applyRootMotion = false;
 
+            HideServerVisuals(go);
+
             m_linkingContext.Register(go, id);
             return go;
         }
 
-        public void UpdateTransformFromHost(int objectId, Vector3 pos, float rotY, int inputNumber = -1)
+        public void ApplyInputFromHost(int objectId, PlayerInput input)
         {
             foreach (Player p in m_players)
             {
                 if (NetObject.ComputeId(p.name) == objectId)
                 {
-                    ApplyPlayerTransform(p, objectId, pos, rotY, inputNumber, true);
+                    SimulatePlayerInput(p, objectId, input, true);
                     return;
                 }
             }
         }
 
-        void OnTransform(object from, Player player, int objectId, Vector3 pos, float rotY, int inputNumber)
+        void OnInput(object from, Player player, int objectId, PlayerInput input)
         {
             if (player == null || MatchEnded || objectId != NetObject.ComputeId(player.name))
                 return;
 
-            ApplyPlayerTransform(player, objectId, pos, rotY, inputNumber, false);
+            SimulatePlayerInput(player, objectId, input, false);
         }
 
-        void ApplyPlayerTransform(Player player, int objectId, Vector3 pos, float rotY, int inputNumber, bool isLocalHostPlayer)
+        void SimulatePlayerInput(Player player, int objectId, PlayerInput input, bool isLocalHostPlayer)
         {
             if (MatchEnded)
                 return;
 
             int prefabType = player.data.playerRole == "Hunter" ? 0 : player.assignedPrefabType;
             GameObject go = EnsureServerObject(objectId, prefabType);
+            if (go == null)
+                return;
 
-            if (go != null)
+            NetPlayer np = go.GetComponent<NetPlayer>();
+            if (np != null && input.number <= np.lastInput)
+                return;
+
+            if (np != null && np.isDead)
+                return;
+
+            NetObject netObj = go.GetComponent<NetObject>();
+            MovementState state = new MovementState
             {
-                NetPlayer np = go.GetComponent<NetPlayer>();
-                if (np != null && inputNumber >= 0 && inputNumber <= np.lastInput)
-                {
-                    return;
-                }
+                position = netObj != null ? netObj.LogicPosition : go.transform.position,
+                yaw = netObj != null ? netObj.AuthoritativeYaw : go.transform.eulerAngles.y,
+                verticalVelocity = player.verticalVelocity
+            };
 
-                NetObject netObj = go.GetComponent<NetObject>();
-                Vector3 previousPos = netObj != null ? netObj.LogicPosition : go.transform.position;
+            MovementState next = Movement.Step(state, input);
+            player.verticalVelocity = next.verticalVelocity;
 
-                if (netObj != null)
-                {
-                    netObj.AuthoritativePosition = pos;
-                    netObj.AuthoritativeYaw = rotY;
-                    netObj.HasAuthoritativeState = true;
-                }
+            if (netObj != null)
+            {
+                netObj.AuthoritativePosition = next.position;
+                netObj.AuthoritativeYaw = next.yaw;
+                netObj.HasAuthoritativeState = true;
+            }
 
-                if (isLocalHostPlayer)
-                {
-                    go.transform.position = pos;
-                    go.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
-                }
+            go.transform.position = next.position;
+            go.transform.rotation = Quaternion.Euler(0f, next.yaw, 0f);
 
-                if (np != null)
-                {
-                    if (inputNumber >= 0 && inputNumber > np.lastInput)
-                        np.lastInput = inputNumber;
-
-                    if (np.isDead)
-                        return;
-
-                    np.isMoving = (pos - previousPos).sqrMagnitude > 0.0001f;
-                    np.ApplyAnimationState();
-                    if (m_replicationServer != null)
-                        m_replicationServer.MarkUpdate(objectId);
-                    return;
-                }
+            if (np != null)
+            {
+                np.lastInput = input.number;
+                np.isMoving = new Vector2(input.x, input.z).sqrMagnitude > 0.01f;
+                np.ApplyAnimationState();
             }
 
             if (m_replicationServer != null)
                 m_replicationServer.MarkUpdate(objectId);
         }
+
         public void SpawnNpcs(NpcCrowd crowd)
         {
             if (!Started || m_npcCrowd != null || crowd == null)
@@ -463,6 +485,12 @@ namespace Delivery3
 
             m_npcCrowd = crowd;
             crowd.Spawn(this, m_linkingContext, networkPrefabs, m_replicationServer);
+
+            foreach (NetPlayer npc in crowd.Players)
+            {
+                if (npc != null)
+                    HideServerVisuals(npc.gameObject);
+            }
         }
 
         public void SetupTasks(TaskMatch tasks)
@@ -557,7 +585,10 @@ namespace Delivery3
 
             NetBullet bullet = NetBullet.CreateVisual(
                 pos,
-                Quaternion.LookRotation(dir).eulerAngles.y);
+                Quaternion.LookRotation(dir).eulerAngles.y,
+                false);
+
+            HideServerVisuals(bullet.gameObject);
 
             int id = m_linkingContext.Register(bullet.gameObject);
             bullet.id = id;
@@ -872,6 +903,7 @@ namespace Delivery3
                 bool isHunter = i == hunterIndex;
                 p.data.playerRole = isHunter ? "Hunter" : "Chased";
                 p.nextShotTime = 0f;
+                p.verticalVelocity = 0f;
 
                 int prefabType = isHunter ? 0 : GetRandomChasedPrefabType();
                 p.assignedPrefabType = prefabType;
@@ -1008,6 +1040,9 @@ namespace Delivery3
             MatchResult = "";
             Started = false;
             MatchEnded = false;
+
+            if (m_linkingContext != null)
+                m_linkingContext.Clear();
         }
 
         protected void Log(string message)

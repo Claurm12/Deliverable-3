@@ -21,7 +21,8 @@ public enum MsgType : byte
     Player = 2,
     Transform = 3,
     Shoot = 4,
-    Replication = 5
+    Replication = 5,
+    Input = 6
 }
 
 public enum ReplicationAction : byte

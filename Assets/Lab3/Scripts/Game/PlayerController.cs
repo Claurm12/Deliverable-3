@@ -9,21 +9,58 @@ namespace Delivery3
         public float x;
         public float z;
         public float yaw;
+        public bool jump;
+    }
+
+    public struct MovementState
+    {
+        public Vector3 position;
+        public float yaw;
+        public float verticalVelocity;
     }
 
     public static class Movement
     {
-        public const float speed = 4f;
-        public const float tick = 0.05f;
+        public const float Speed = 4f;
+        public const float Tick = 0.05f;
+        public const float Gravity = -20f;
+        public const float JumpForce = 8f;
+        public const float GroundY = 0.5f;
 
-        public static Vector3 Move(Vector3 position, PlayerInput input)
+        public static MovementState Step(MovementState state, PlayerInput input)
         {
             Vector3 moveDir = new Vector3(input.x, 0f, input.z);
+            bool moving = moveDir.sqrMagnitude > 0.01f;
+
             if (moveDir.sqrMagnitude > 1f)
                 moveDir.Normalize();
 
             Vector3 worldDir = Quaternion.Euler(0f, input.yaw, 0f) * moveDir;
-            return position + worldDir * (speed * tick);
+            state.position += worldDir * (Speed * Tick);
+
+            if (input.jump && state.position.y <= GroundY + 0.01f)
+                state.verticalVelocity = JumpForce;
+
+            if (state.position.y > GroundY || state.verticalVelocity != 0f)
+            {
+                state.verticalVelocity += Gravity * Tick;
+                state.position.y += state.verticalVelocity * Tick;
+
+                if (state.position.y <= GroundY)
+                {
+                    state.position.y = GroundY;
+                    state.verticalVelocity = 0f;
+                }
+            }
+
+            if (moving)
+            {
+                Quaternion currentRot = Quaternion.Euler(0f, state.yaw, 0f);
+                Quaternion desiredRot = Quaternion.LookRotation(worldDir);
+                state.yaw = Quaternion.Slerp(currentRot, desiredRot, 15f * Tick).eulerAngles.y;
+            }
+
+            return state;
         }
     }
 
@@ -37,12 +74,11 @@ namespace Delivery3
         private NetPlayer m_netPlayer;
         private float m_tickTimer;
         private float m_nextShotTime;
-        private float m_verticalVelocity = 0f;
-        private const float m_gravity = -20f;
-        private const float m_jumpForce = 8f;
+        private float m_verticalVelocity;
         private const int MaxStepsPerFrame = 3;
-        private const float SnapThresholdSq = 2.25f; // 1.5m
-        private const float ReconcileSmooth = 14f;
+        private const float DeadzoneSq = 0.02f;
+        private const float SnapThresholdSq = 9.0f;
+        private const float ReconcileSmooth = 10f;
 
         private int m_nextInput;
         private readonly List<PlayerInput> m_pending = new List<PlayerInput>();
@@ -71,37 +107,45 @@ namespace Delivery3
             return cam != null && cam.target == transform ? cam.Yaw : transform.eulerAngles.y;
         }
 
-        void ApplyPositionToBody(Vector3 pos, Quaternion? rot = null)
+        void ApplyStateToBody(Vector3 pos, float yaw)
         {
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
             if (m_rb != null)
             {
                 m_rb.linearVelocity = Vector3.zero;
                 m_rb.angularVelocity = Vector3.zero;
                 m_rb.position = pos;
-                if (rot.HasValue)
-                    m_rb.rotation = rot.Value;
+                m_rb.rotation = rot;
             }
 
             transform.position = pos;
-            if (rot.HasValue)
-                transform.rotation = rot.Value;
+            transform.rotation = rot;
         }
 
-        public PlayerInput Predict(float x, float z, float yaw)
+        public PlayerInput Predict(float x, float z, float yaw, bool jump)
         {
             PlayerInput input = new PlayerInput
             {
                 number = m_nextInput++,
                 x = x,
                 z = z,
-                yaw = yaw
+                yaw = yaw,
+                jump = jump
             };
 
             m_pending.Add(input);
+            if (m_pending.Count > 60)
+                m_pending.RemoveAt(0);
 
-            Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-            Vector3 nextPos = Movement.Move(currentPos, input);
-            nextPos.y = currentPos.y;
+            MovementState current = new MovementState
+            {
+                position = (m_rb != null) ? m_rb.position : transform.position,
+                yaw = transform.eulerAngles.y,
+                verticalVelocity = m_verticalVelocity
+            };
+
+            MovementState next = Movement.Step(current, input);
+            m_verticalVelocity = next.verticalVelocity;
 
             bool moving = new Vector2(x, z).sqrMagnitude > 0.01f;
             if (m_netPlayer != null && m_netPlayer.isMoving != moving)
@@ -110,45 +154,45 @@ namespace Delivery3
                 m_netPlayer.ApplyAnimationState();
             }
 
-            Quaternion? targetRot = null;
-            if (moving)
-            {
-                Vector3 moveDir = new Vector3(x, 0f, z).normalized;
-                Vector3 worldDir = Quaternion.Euler(0f, yaw, 0f) * moveDir;
-                Quaternion desired = Quaternion.LookRotation(worldDir);
-                targetRot = Quaternion.Slerp(transform.rotation, desired, 15f * Movement.tick);
-            }
-
-            ApplyPositionToBody(nextPos, targetRot);
+            ApplyStateToBody(next.position, next.yaw);
             return input;
         }
 
-        public void Reconcile(Vector3 serverPosition, int lastInput)
+        public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput)
         {
+            if (lastInput < 0)
+                return;
+
             m_pending.RemoveAll(i => i.number <= lastInput);
 
-            Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-            Vector3 reconciledPos = new Vector3(serverPosition.x, currentPos.y, serverPosition.z);
+            MovementState state = new MovementState
+            {
+                position = serverPosition,
+                yaw = serverYaw,
+                verticalVelocity = 0f
+            };
 
             foreach (PlayerInput input in m_pending)
-            {
-                reconciledPos = Movement.Move(reconciledPos, input);
-                reconciledPos.y = currentPos.y;
-            }
+                state = Movement.Step(state, input);
 
-            float errSq = (reconciledPos - currentPos).sqrMagnitude;
-            if (errSq <= 0.0001f)
+            Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
+            Vector3 horizontalDelta = new Vector3(state.position.x - currentPos.x, 0f, state.position.z - currentPos.z);
+            float errSq = horizontalDelta.sqrMagnitude;
+
+            if (errSq <= DeadzoneSq)
                 return;
+
+            Vector3 targetPos = new Vector3(state.position.x, currentPos.y, state.position.z);
 
             if (errSq > SnapThresholdSq)
             {
-                ApplyPositionToBody(reconciledPos);
+                ApplyStateToBody(targetPos, state.yaw);
             }
             else
             {
                 float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
-                Vector3 blended = Vector3.Lerp(currentPos, reconciledPos, t);
-                ApplyPositionToBody(blended);
+                Vector3 blendedPos = Vector3.Lerp(currentPos, targetPos, t);
+                ApplyStateToBody(blendedPos, transform.eulerAngles.y);
             }
         }
 
@@ -168,11 +212,8 @@ namespace Delivery3
 
                 string myName = client.userName;
                 string currentRole = "Chased";
-                PlayerDTO2 data;
-                if (client.Teams.TryGetValue(myName, out data) && !string.IsNullOrEmpty(data.playerRole))
-                {
+                if (client.Teams.TryGetValue(myName, out PlayerDTO2 data) && !string.IsNullOrEmpty(data.playerRole))
                     currentRole = data.playerRole;
-                }
 
                 if (currentRole == "Hunter" && Time.time >= m_nextShotTime)
                 {
@@ -192,16 +233,16 @@ namespace Delivery3
                 GameUI.ShootRequested = false;
             }
 
-            m_tickTimer += Mathf.Min(Time.deltaTime, Movement.tick * MaxStepsPerFrame);
+            m_tickTimer += Mathf.Min(Time.deltaTime, Movement.Tick * MaxStepsPerFrame);
             int steps = 0;
-            while (m_tickTimer >= Movement.tick && steps < MaxStepsPerFrame)
+            while (m_tickTimer >= Movement.Tick && steps < MaxStepsPerFrame)
             {
-                m_tickTimer -= Movement.tick;
+                m_tickTimer -= Movement.Tick;
                 steps++;
                 StepClientTick(session, client);
             }
 
-            if (m_tickTimer >= Movement.tick)
+            if (m_tickTimer >= Movement.Tick)
                 m_tickTimer = 0f;
         }
 
@@ -209,6 +250,7 @@ namespace Delivery3
         {
             float h = 0f;
             float v = 0f;
+            bool jump = false;
 
             if (!GameUI.IsTypingInChat && Application.isFocused)
             {
@@ -216,63 +258,27 @@ namespace Delivery3
                 if (GameUI.MoveS) v -= 1f;
                 if (GameUI.MoveA) h -= 1f;
                 if (GameUI.MoveD) h += 1f;
-            }
-
-            PlayerInput input = Predict(h, v, FacingYaw());
-
-            Vector3 sendPos = (m_rb != null) ? m_rb.position : transform.position;
-            float sendYaw = transform.eulerAngles.y;
-
-            if (session.IsHost)
-            {
-                session.Server.UpdateTransformFromHost(objectId, sendPos, sendYaw, input.number);
-            }
-            else if (client != null)
-            {
-                byte[] packet = Messages.Transform(objectId, sendPos, sendYaw, input.number);
-                client.SendCustomBytes(packet);
-            }
-        }
-
-        void FixedUpdate()
-        {
-            if (LobbyGUI.NeedsSession() || GameUI.IsTypingInChat || !Application.isFocused) return;
-
-            if (m_netPlayer != null && m_netPlayer.isDead)
-            {
-                if (m_rb != null)
+                if (GameUI.JumpRequested)
                 {
-                    m_rb.linearVelocity = Vector3.zero;
-                    m_rb.angularVelocity = Vector3.zero;
+                    jump = true;
+                    GameUI.JumpRequested = false;
                 }
-                return;
             }
-
-            Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-
-            if (GameUI.JumpRequested && currentPos.y <= 0.51f)
+            else
             {
-                m_verticalVelocity = m_jumpForce;
                 GameUI.JumpRequested = false;
             }
 
-            if (currentPos.y > 0.5f || m_verticalVelocity != 0f)
+            PlayerInput input = Predict(h, v, FacingYaw(), jump);
+
+            if (session.IsHost)
             {
-                m_verticalVelocity += m_gravity * Time.fixedDeltaTime;
-                currentPos.y += m_verticalVelocity * Time.fixedDeltaTime;
-
-                if (currentPos.y <= 0.5f)
-                {
-                    currentPos.y = 0.5f;
-                    m_verticalVelocity = 0f;
-                }
-
-                ApplyPositionToBody(currentPos);
+                session.Server.ApplyInputFromHost(objectId, input);
             }
-            else if (m_rb != null)
+            else if (client != null)
             {
-                m_rb.linearVelocity = Vector3.zero;
-                m_rb.angularVelocity = Vector3.zero;
+                byte[] packet = Messages.Input(objectId, input);
+                client.SendCustomBytes(packet);
             }
         }
     }

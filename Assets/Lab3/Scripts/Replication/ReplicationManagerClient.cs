@@ -189,7 +189,7 @@ namespace Delivery3
 
                         PlayerController localCtrl = go.GetComponent<PlayerController>();
                         if (localCtrl != null)
-                            localCtrl.Reconcile(target.LogicPosition, netPlayer.lastInput);
+                            localCtrl.Reconcile(target.LogicPosition, target.AuthoritativeYaw, netPlayer.lastInput);
                     }
                 }
             }
