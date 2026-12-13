@@ -26,6 +26,7 @@ namespace Delivery3
         public void SetIsLocalPlayer(bool isLocal)
         {
             m_isLocalPlayer = isLocal;
+            SetLocalControlled(isLocal);
         }
 
         public void TriggerShootAnimation()

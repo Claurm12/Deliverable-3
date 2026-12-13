@@ -5,7 +5,7 @@ namespace Delivery3
     public class RenderClock
     {
         public const float TickDuration = 0.05f;
-        public const float DelayTicks = 2f;
+        public const float DelayTicks = 3f;
 
         public float RenderTick { get; private set; }
         public int NewestTick { get; private set; }

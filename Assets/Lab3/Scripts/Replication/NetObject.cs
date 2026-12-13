@@ -16,13 +16,21 @@ namespace Delivery3
 
         readonly SnapshotBuffer m_snapshots = new SnapshotBuffer(20);
         protected bool m_useInterpolation;
+        protected bool m_isLocalControlled;
         bool m_hasFirstSnapshot;
 
         public Vector3 LogicPosition => HasAuthoritativeState ? AuthoritativePosition : transform.position;
 
+        public void SetLocalControlled(bool isLocal)
+        {
+            m_isLocalControlled = isLocal;
+            if (m_isLocalControlled)
+                EnableRemoteInterpolation(false);
+        }
+
         public void EnableRemoteInterpolation(bool enabled)
         {
-            bool shouldInterpolate = enabled && InterpolateTransform;
+            bool shouldInterpolate = enabled && InterpolateTransform && !m_isLocalControlled;
             if (m_useInterpolation == shouldInterpolate)
                 return;
 
@@ -80,6 +88,11 @@ namespace Delivery3
             AuthoritativePosition = pos;
             AuthoritativeYaw = yaw;
             HasAuthoritativeState = true;
+
+            if (m_isLocalControlled)
+            {
+                return;
+            }
 
             if (m_useInterpolation)
             {

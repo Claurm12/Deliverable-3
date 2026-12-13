@@ -75,13 +75,21 @@ namespace Delivery3
         private float m_tickTimer;
         private float m_nextShotTime;
         private float m_verticalVelocity;
+
+        private Vector3 m_logicPos;
+        private Vector3 m_prevLogicPos;
+        private Vector3 m_visualErrorOffset;
+        private float m_logicYaw;
+        private bool m_hasInitializedPos;
+
         private const int MaxStepsPerFrame = 3;
         private const int MaxRedundantInputs = 15;
-        private const float DeadzoneSq = 0.02f;
+        private const float DeadzoneSq = 0.35f;
         private const float SnapThresholdSq = 9.0f;
-        private const float ReconcileSmooth = 10f;
+        private const float ErrorDecaySpeed = 10f;
 
         private int m_nextInput;
+        private int m_lastReconciledInput = -1;
         private readonly List<PlayerInput> m_pending = new List<PlayerInput>();
 
         void Awake()
@@ -100,6 +108,13 @@ namespace Delivery3
         {
             m_rb = GetComponent<Rigidbody>();
             m_netPlayer = GetComponent<NetPlayer>();
+            if (m_netPlayer != null)
+                m_netPlayer.SetIsLocalPlayer(true);
+
+            m_logicPos = transform.position;
+            m_prevLogicPos = m_logicPos;
+            m_logicYaw = transform.eulerAngles.y;
+            m_hasInitializedPos = true;
         }
 
         float FacingYaw()
@@ -108,7 +123,7 @@ namespace Delivery3
             return cam != null && cam.target == transform ? cam.Yaw : transform.eulerAngles.y;
         }
 
-        void ApplyStateToBody(Vector3 pos, float yaw)
+        void ApplyVisualBody(Vector3 pos, float yaw)
         {
             Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
             if (m_rb != null)
@@ -125,6 +140,14 @@ namespace Delivery3
 
         public PlayerInput Predict(float x, float z, float yaw, bool jump)
         {
+            if (!m_hasInitializedPos)
+            {
+                m_logicPos = transform.position;
+                m_prevLogicPos = m_logicPos;
+                m_logicYaw = transform.eulerAngles.y;
+                m_hasInitializedPos = true;
+            }
+
             PlayerInput input = new PlayerInput
             {
                 number = m_nextInput++,
@@ -138,14 +161,18 @@ namespace Delivery3
             if (m_pending.Count > 60)
                 m_pending.RemoveAt(0);
 
+            m_prevLogicPos = m_logicPos;
+
             MovementState current = new MovementState
             {
-                position = (m_rb != null) ? m_rb.position : transform.position,
-                yaw = transform.eulerAngles.y,
+                position = m_logicPos,
+                yaw = m_logicYaw,
                 verticalVelocity = m_verticalVelocity
             };
 
             MovementState next = Movement.Step(current, input);
+            m_logicPos = next.position;
+            m_logicYaw = next.yaw;
             m_verticalVelocity = next.verticalVelocity;
 
             bool moving = new Vector2(x, z).sqrMagnitude > 0.01f;
@@ -155,22 +182,37 @@ namespace Delivery3
                 m_netPlayer.ApplyAnimationState();
             }
 
-            ApplyStateToBody(next.position, next.yaw);
             return input;
         }
 
         public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput, float serverVerticalVelocity = 0f)
         {
+            if (!m_hasInitializedPos)
+            {
+                m_logicPos = transform.position;
+                m_prevLogicPos = m_logicPos;
+                m_logicYaw = transform.eulerAngles.y;
+                m_hasInitializedPos = true;
+            }
+
             if (lastInput < 0)
             {
-                if (m_pending.Count == 0)
+                if (m_pending.Count == 0 && m_lastReconciledInput < 0)
                 {
-                    ApplyStateToBody(serverPosition, serverYaw);
+                    m_logicPos = serverPosition;
+                    m_prevLogicPos = serverPosition;
+                    m_logicYaw = serverYaw;
                     m_verticalVelocity = serverVerticalVelocity;
+                    m_visualErrorOffset = Vector3.zero;
+                    ApplyVisualBody(serverPosition, serverYaw);
                 }
                 return;
             }
 
+            if (lastInput < m_lastReconciledInput)
+                return;
+
+            m_lastReconciledInput = lastInput;
             m_pending.RemoveAll(i => i.number <= lastInput);
 
             MovementState state = new MovementState
@@ -183,33 +225,34 @@ namespace Delivery3
             foreach (PlayerInput input in m_pending)
                 state = Movement.Step(state, input);
 
-            Vector3 currentPos = (m_rb != null) ? m_rb.position : transform.position;
-            Vector2 horizDelta = new Vector2(state.position.x - currentPos.x, state.position.z - currentPos.z);
+            Vector2 horizDelta = new Vector2(state.position.x - m_logicPos.x, state.position.z - m_logicPos.z);
             float horizErrSq = horizDelta.sqrMagnitude;
-
-            float vertErr = Mathf.Abs(state.position.y - currentPos.y);
+            float vertErr = Mathf.Abs(state.position.y - m_logicPos.y);
 
             if (horizErrSq <= DeadzoneSq && vertErr <= 0.15f)
                 return;
 
-           float targetY = vertErr > 0.15f ? state.position.y : currentPos.y;
+            float targetY = vertErr > 0.15f ? state.position.y : m_logicPos.y;
             if (vertErr > 0.15f)
                 m_verticalVelocity = state.verticalVelocity;
 
+            Vector3 targetLogic = new Vector3(
+                horizErrSq > DeadzoneSq ? state.position.x : m_logicPos.x,
+                targetY,
+                horizErrSq > DeadzoneSq ? state.position.z : m_logicPos.z);
+
+            Vector3 delta = targetLogic - m_logicPos;
+            m_logicPos = targetLogic;
+            m_prevLogicPos += delta;
+
             if (horizErrSq > SnapThresholdSq)
             {
-                ApplyStateToBody(new Vector3(state.position.x, targetY, state.position.z), state.yaw);
-            }
-            else if (horizErrSq > DeadzoneSq)
-            {
-                float t = Mathf.Clamp01(ReconcileSmooth * Time.deltaTime);
-                float blendedX = Mathf.Lerp(currentPos.x, state.position.x, t);
-                float blendedZ = Mathf.Lerp(currentPos.z, state.position.z, t);
-                ApplyStateToBody(new Vector3(blendedX, targetY, blendedZ), state.yaw);
+                m_visualErrorOffset = Vector3.zero;
+                m_logicYaw = state.yaw;
             }
             else
             {
-                ApplyStateToBody(new Vector3(currentPos.x, targetY, currentPos.z), transform.eulerAngles.y);
+                m_visualErrorOffset -= delta;
             }
         }
 
@@ -261,6 +304,17 @@ namespace Delivery3
 
             if (m_tickTimer >= Movement.Tick)
                 m_tickTimer = 0f;
+
+            if (m_hasInitializedPos)
+            {
+                m_visualErrorOffset = Vector3.Lerp(m_visualErrorOffset, Vector3.zero, ErrorDecaySpeed * Time.deltaTime);
+                if (m_visualErrorOffset.sqrMagnitude < 0.0001f)
+                    m_visualErrorOffset = Vector3.zero;
+
+                float alpha = Mathf.Clamp01(m_tickTimer / Movement.Tick);
+                Vector3 renderPos = Vector3.Lerp(m_prevLogicPos, m_logicPos, alpha) + m_visualErrorOffset;
+                ApplyVisualBody(renderPos, m_logicYaw);
+            }
         }
 
         void StepClientTick(LobbySession session, LobbyClient client)
