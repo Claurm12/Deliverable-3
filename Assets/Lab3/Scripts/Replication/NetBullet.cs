@@ -7,8 +7,8 @@ namespace Delivery3
     {
         public const byte TypeId = 200;
 
-        public const float Speed = 25f;
-        public const float Lifetime = 2f;
+        public const float Speed = 20f;
+        public const float Lifetime = 0.6f;
         public const float Cooldown = 2.0f;
         public const int MaxAlivePerPlayer = 3;
 
