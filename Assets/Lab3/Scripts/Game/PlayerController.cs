@@ -69,6 +69,8 @@ namespace Delivery3
         public static PlayerController LocalInstance { get; private set; }
 
         public int objectId;
+        public int PendingCount => m_pending.Count;
+        public int CorrectionCount { get; private set; }
 
         private Rigidbody m_rb;
         private NetPlayer m_netPlayer;
@@ -184,7 +186,6 @@ namespace Delivery3
 
             return input;
         }
-
         public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput, float serverVerticalVelocity = 0f)
         {
             if (!m_hasInitializedPos)
@@ -229,8 +230,13 @@ namespace Delivery3
             float horizErrSq = horizDelta.sqrMagnitude;
             float vertErr = Mathf.Abs(state.position.y - m_logicPos.y);
 
+            if (m_pending.Count == 0)
+                m_logicYaw = state.yaw;
+
             if (horizErrSq <= DeadzoneSq && vertErr <= 0.15f)
                 return;
+
+            CorrectionCount++;
 
             float targetY = vertErr > 0.15f ? state.position.y : m_logicPos.y;
             if (vertErr > 0.15f)

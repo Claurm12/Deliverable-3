@@ -63,6 +63,10 @@ namespace Delivery3
 
         private float m_tickTimer;
         private const float ServerTickRate = 0.05f;
+        private const float RewindHitRadius = 0.85f;
+
+        readonly Dictionary<int, SnapshotBuffer> m_positionHistory =
+            new Dictionary<int, SnapshotBuffer>();
 
         class ServerBullet
         {
@@ -158,6 +162,7 @@ namespace Delivery3
                 float rotY;
                 Vector3 dir;
                 PlayerInput[] inputs;
+                float shotTick;
                 MsgType type;
 
                 try
@@ -170,7 +175,8 @@ namespace Delivery3
                         out pos,
                         out rotY,
                         out dir,
-                        out inputs);
+                        out inputs,
+                        out shotTick);
                 }
                 catch (Exception ex)
                 {
@@ -187,7 +193,7 @@ namespace Delivery3
                 else if (type == MsgType.Input)
                     OnInputs(e.from, player, objectId, inputs);
                 else if (type == MsgType.Shoot)
-                    OnShoot(e.from, player, objectId, pos, dir);
+                    OnShoot(e.from, player, objectId, pos, dir, shotTick);
                 else
                     OnText(e.from, player, text);
             }
@@ -214,11 +220,21 @@ namespace Delivery3
             if (!Started || m_replicationServer == null)
                 return;
 
+            int tick = m_replicationServer.CurrentSequence;
+
             foreach (Player p in m_players)
             {
                 int netId = NetObject.ComputeId(p.name);
-                if (m_linkingContext.Find(netId) != null)
+                GameObject go = m_linkingContext.Find(netId);
+                if (go != null)
+                {
+                    NetObject netObj = go.GetComponent<NetObject>();
+                    Vector3 currentPos = netObj != null ? netObj.LogicPosition : go.transform.position;
+                    float currentYaw = netObj != null ? netObj.AuthoritativeYaw : go.transform.eulerAngles.y;
+
+                    RecordPositionHistory(netId, tick, currentPos, currentYaw);
                     m_replicationServer.MarkUpdate(netId);
+                }
             }
 
             foreach (ServerBullet b in m_bullets)
@@ -227,7 +243,10 @@ namespace Delivery3
             if (m_npcCrowd != null)
             {
                 foreach (NetPlayer npc in m_npcCrowd.Players)
+                {
+                    RecordPositionHistory(npc.id, tick, npc.LogicPosition, npc.AuthoritativeYaw);
                     m_replicationServer.MarkUpdate(npc.id);
+                }
             }
 
             if (m_taskMatch != null)
@@ -236,6 +255,16 @@ namespace Delivery3
             byte[] replicationPacket = m_replicationServer.WritePacket();
             if (replicationPacket != null && replicationPacket.Length > 0)
                 BroadcastCustomBytes(replicationPacket);
+        }
+
+        void RecordPositionHistory(int netId, int tick, Vector3 pos, float yaw)
+        {
+            if (!m_positionHistory.TryGetValue(netId, out SnapshotBuffer buffer))
+            {
+                buffer = new SnapshotBuffer(20);
+                m_positionHistory[netId] = buffer;
+            }
+            buffer.Add(tick, pos, yaw);
         }
 
         void OnText(object from, Player player, string text)
@@ -490,10 +519,14 @@ namespace Delivery3
             m_npcCrowd = crowd;
             crowd.Spawn(this, m_linkingContext, networkPrefabs, m_replicationServer);
 
+            int tick = m_replicationServer != null ? m_replicationServer.CurrentSequence : 0;
             foreach (NetPlayer npc in crowd.Players)
             {
                 if (npc != null)
+                {
                     HideServerVisuals(npc.gameObject);
+                    RecordPositionHistory(npc.id, tick, npc.LogicPosition, npc.AuthoritativeYaw);
+                }
             }
         }
 
@@ -522,15 +555,15 @@ namespace Delivery3
             Log("[GAME] " + result);
         }
 
-        void OnShoot(object from, Player player, int objectId, Vector3 pos, Vector3 dir)
+        void OnShoot(object from, Player player, int objectId, Vector3 pos, Vector3 dir, float shotTick = -1f)
         {
             if (player == null || MatchEnded)
                 return;
 
-            TrySpawnBullet(player, objectId, pos, dir);
+            TrySpawnBullet(player, objectId, pos, dir, shotTick);
         }
 
-        public void ShootFromHost(int objectId, Vector3 pos, Vector3 dir)
+        public void ShootFromHost(int objectId, Vector3 pos, Vector3 dir, float shotTick = -1f)
         {
             if (MatchEnded)
                 return;
@@ -539,13 +572,13 @@ namespace Delivery3
             {
                 if (NetObject.ComputeId(p.name) == objectId)
                 {
-                    TrySpawnBullet(p, objectId, pos, dir);
+                    TrySpawnBullet(p, objectId, pos, dir, shotTick);
                     return;
                 }
             }
         }
 
-        bool TrySpawnBullet(Player player, int objectId, Vector3 pos, Vector3 dir)
+        bool TrySpawnBullet(Player player, int objectId, Vector3 pos, Vector3 dir, float shotTick = -1f)
         {
             if (!Started || MatchEnded || m_replicationServer == null)
                 return false;
@@ -583,9 +616,15 @@ namespace Delivery3
             dir.Normalize();
 
             if (shooter != null && shooterNetPlayer != null)
-                pos = shooterNetPlayer.LogicPosition + Vector3.up * 0.5f + dir * 0.8f;
+            {
+                Vector3 authOrigin = shooterNetPlayer.LogicPosition + Vector3.up * 0.5f + dir * 0.8f;
+                if (Vector3.Distance(pos, authOrigin) > 4.5f)
+                    pos = authOrigin;
+            }
 
             player.nextShotTime = now + NetBullet.Cooldown * 0.8f;
+
+            ResolveRewoundShot(player.name, pos, dir, shotTick);
 
             NetBullet bullet = NetBullet.CreateVisual(
                 pos,
@@ -619,6 +658,95 @@ namespace Delivery3
             }
 
             return true;
+        }
+
+        void ResolveRewoundShot(string shooterName, Vector3 origin, Vector3 direction, float shotTick)
+        {
+            float effectiveTick = shotTick >= 0f ? shotTick : m_replicationServer.CurrentSequence;
+            float maxRange = NetBullet.Speed * NetBullet.Lifetime;
+
+            NetPlayer closestTarget = null;
+            bool hitNpc = false;
+            float closestAlong = float.PositiveInfinity;
+
+            foreach (Player targetPlayer in m_players)
+            {
+                if (targetPlayer.name == shooterName || targetPlayer.data.playerRole != "Chased")
+                    continue;
+
+                int targetId = NetObject.ComputeId(targetPlayer.name);
+                GameObject targetGo = m_linkingContext.Find(targetId);
+                if (targetGo == null)
+                    continue;
+
+                NetPlayer targetNetPlayer = targetGo.GetComponent<NetPlayer>();
+                if (targetNetPlayer == null || targetNetPlayer.isDead)
+                    continue;
+
+                Vector3 rewoundPos = m_positionHistory.TryGetValue(targetId, out SnapshotBuffer history)
+                    ? history.At(effectiveTick)
+                    : targetNetPlayer.LogicPosition;
+
+                Vector3 targetCenter = new Vector3(rewoundPos.x, origin.y, rewoundPos.z);
+                float distToRay = LagCompensation.DistanceToRay(targetCenter, origin, direction);
+
+                if (distToRay < RewindHitRadius)
+                {
+                    float along = Vector3.Dot(targetCenter - origin, direction);
+                    if (along >= 0f && along <= maxRange && along < closestAlong)
+                    {
+                        closestAlong = along;
+                        closestTarget = targetNetPlayer;
+                        hitNpc = false;
+                    }
+                }
+            }
+
+            if (m_npcCrowd != null)
+            {
+                foreach (NetPlayer npc in m_npcCrowd.Players)
+                {
+                    Vector3 rewoundPos = m_positionHistory.TryGetValue(npc.id, out SnapshotBuffer history)
+                        ? history.At(effectiveTick)
+                        : npc.LogicPosition;
+
+                    Vector3 targetCenter = new Vector3(rewoundPos.x, origin.y, rewoundPos.z);
+                    float distToRay = LagCompensation.DistanceToRay(targetCenter, origin, direction);
+
+                    if (distToRay < RewindHitRadius)
+                    {
+                        float along = Vector3.Dot(targetCenter - origin, direction);
+                        if (along >= 0f && along <= maxRange && along < closestAlong)
+                        {
+                            closestAlong = along;
+                            closestTarget = npc;
+                            hitNpc = true;
+                        }
+                    }
+                }
+            }
+
+            if (closestTarget != null)
+            {
+                if (hitNpc)
+                {
+                    int npcId = closestTarget.id;
+                    if (m_npcCrowd.RemoveNpc(closestTarget))
+                    {
+                        m_positionHistory.Remove(npcId);
+                        OnHunterHitNpc(shooterName);
+                    }
+                }
+                else
+                {
+                    closestTarget.health = Mathf.Max(0, closestTarget.health - 1);
+
+                    if (closestTarget.health <= 0)
+                        SetPlayerDead(closestTarget.id, true);
+                    else if (m_replicationServer != null)
+                        m_replicationServer.MarkUpdate(closestTarget.id);
+                }
+            }
         }
 
         public void OnHunterHitNpc(string hunterName)
@@ -736,99 +864,7 @@ namespace Delivery3
                     bulletNet.AuthoritativePosition = bulletPos;
                     bulletNet.HasAuthoritativeState = true;
                 }
-
-                NetPlayer closestPlayer = null;
-                bool hitNpc = false;
-                float closestHit = float.PositiveInfinity;
-
-                foreach (Player targetPlayer in m_players)
-                {
-                    if (targetPlayer.name == b.owner || targetPlayer.data.playerRole != "Chased")
-                        continue;
-
-                    int targetId = NetObject.ComputeId(targetPlayer.name);
-                    GameObject targetGo = m_linkingContext.Find(targetId);
-                    if (targetGo == null)
-                        continue;
-
-                    NetPlayer targetNetPlayer = targetGo.GetComponent<NetPlayer>();
-                    if (targetNetPlayer == null || targetNetPlayer.isDead)
-                        continue;
-
-                    float hit;
-                    if (TryBulletHit(previousPos, bulletPos, targetNetPlayer.LogicPosition, out hit) &&
-                        hit < closestHit)
-                    {
-                        closestHit = hit;
-                        closestPlayer = targetNetPlayer;
-                        hitNpc = false;
-                    }
-                }
-
-                if (m_npcCrowd != null)
-                {
-                    foreach (NetPlayer npc in m_npcCrowd.Players)
-                    {
-                        float hit;
-                        if (TryBulletHit(previousPos, bulletPos, npc.LogicPosition, out hit) &&
-                            hit < closestHit)
-                        {
-                            closestHit = hit;
-                            closestPlayer = npc;
-                            hitNpc = true;
-                        }
-                    }
-                }
-
-                if (closestPlayer != null)
-                {
-                    if (hitNpc)
-                    {
-                        if (m_npcCrowd.RemoveNpc(closestPlayer))
-                            OnHunterHitNpc(b.owner);
-                    }
-                    else
-                    {
-                        closestPlayer.health = Mathf.Max(0, closestPlayer.health - 1);
-
-                        if (closestPlayer.health <= 0)
-                            SetPlayerDead(closestPlayer.id, true);
-                        else if (m_replicationServer != null)
-                            m_replicationServer.MarkUpdate(closestPlayer.id);
-                    }
-
-                    DestroyBullet(b.id);
-                    m_bullets.RemoveAt(i);
-
-                    if (MatchEnded)
-                        break;
-                }
             }
-        }
-
-        static bool TryBulletHit(Vector3 start, Vector3 end, Vector3 target, out float distance)
-        {
-            Vector2 a = new Vector2(start.x, start.z);
-            Vector2 segment = new Vector2(end.x - start.x, end.z - start.z);
-            Vector2 toTarget = new Vector2(target.x, target.z) - a;
-
-            float lengthSq = segment.sqrMagnitude;
-            float projection = lengthSq > 0f ? Vector2.Dot(toTarget, segment) / lengthSq : 0f;
-            float closest = Mathf.Clamp01(projection);
-
-            if ((toTarget - segment * closest).sqrMagnitude > 1f)
-            {
-                distance = 0f;
-                return false;
-            }
-
-            float perpendicularSq = (toTarget - segment * projection).sqrMagnitude;
-            float entry = lengthSq > 0f
-                ? projection - Mathf.Sqrt(Mathf.Max(0f, 1f - perpendicularSq) / lengthSq)
-                : 0f;
-
-            distance = Mathf.Clamp01(entry);
-            return true;
         }
 
         void DestroyBullet(int id)
@@ -870,6 +906,8 @@ namespace Delivery3
                 Destroy(go);
                 m_linkingContext.Unregister(netId);
             }
+
+            m_positionHistory.Remove(netId);
 
             if (m_replicationServer != null)
                 m_replicationServer.MarkDestroy(netId);
@@ -941,6 +979,8 @@ namespace Delivery3
                         netPlayerComp.ApplyAnimationState();
                     }
 
+                    RecordPositionHistory(netId, 0, go.transform.position, 0f);
+
                     if (m_replicationServer != null)
                     {
                         m_replicationServer.MarkCreate(netId);
@@ -990,6 +1030,7 @@ namespace Delivery3
                 : null;
 
             m_bullets.Clear();
+            m_positionHistory.Clear();
             m_npcCrowd = null;
             m_taskMatch = null;
             m_tickTimer = 0f;
@@ -1039,6 +1080,7 @@ namespace Delivery3
                 DestroyBullet(b.id);
 
             m_bullets.Clear();
+            m_positionHistory.Clear();
             m_players.Clear();
             m_npcCrowd = null;
             m_taskMatch = null;

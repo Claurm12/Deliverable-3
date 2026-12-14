@@ -1,64 +1,47 @@
-using UnityEngine;
+using System;
 
 namespace Delivery3
 {
     public class RenderClock
     {
-        public const float TickDuration = 0.05f;
-        public const float DelayTicks = 3f;
+        public const float DelayTicks = 2f;
 
-        public float RenderTick { get; private set; }
-        public int NewestTick { get; private set; }
-        public float ShownTick => Mathf.Min(RenderTick, NewestTick);
+        public float renderTick;
+        public int newestTick;
+        bool m_initialized;
 
-        bool m_hasPacket;
+        public float ShownTick => m_initialized ? Math.Min(renderTick, newestTick) : 0f;
+        public bool IsInitialized => m_initialized;
 
         public void Reset()
         {
-            RenderTick = 0f;
-            NewestTick = 0;
-            m_hasPacket = false;
-        }
-
-        public void OnPacket(int tick)
-        {
-            if (tick > NewestTick)
-                NewestTick = tick;
-
-            float target = NewestTick - DelayTicks;
-
-            if (!m_hasPacket)
-            {
-                RenderTick = target;
-                m_hasPacket = true;
-                return;
-            }
-
-            float diff = target - RenderTick;
-            if (Mathf.Abs(diff) > DelayTicks * 2.5f)
-            {
-                RenderTick = Mathf.Lerp(RenderTick, target, 0.35f);
-            }
+            renderTick = 0f;
+            newestTick = 0;
+            m_initialized = false;
         }
 
         public void Update(float deltaTime)
         {
-            if (!m_hasPacket)
-                return;
+            if (!m_initialized) return;
+            renderTick += deltaTime / Movement.Tick;
+        }
 
-            float target = NewestTick - DelayTicks;
-            float desiredSpeed = 1f;
-
-            float error = target - RenderTick;
-            if (Mathf.Abs(error) > 0.1f)
+        public void OnPacket(int tick)
+        {
+            if (!m_initialized)
             {
-                desiredSpeed = Mathf.Clamp(1f + error * 0.25f, 0.75f, 1.25f);
+                newestTick = tick;
+                renderTick = tick - DelayTicks;
+                m_initialized = true;
+                return;
             }
 
-            RenderTick += (deltaTime / TickDuration) * desiredSpeed;
+            if (tick > newestTick)
+                newestTick = tick;
 
-            if (RenderTick > NewestTick)
-                RenderTick = NewestTick;
+            float target = newestTick - DelayTicks;
+            if (Math.Abs(renderTick - target) > 2f)
+                renderTick = target;
         }
     }
 }
