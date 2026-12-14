@@ -202,8 +202,8 @@ MonoBehaviour:
   isMoving: 0
   isDead: 0
   shotCount: 0
-  modelVariant: 0
-  modelVariants: []
+  lastInput: -1
+  verticalVelocity: 0
 --- !u!136 &919073604954504591
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -219,7 +219,7 @@ CapsuleCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2

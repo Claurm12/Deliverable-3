@@ -27,6 +27,10 @@ namespace Delivery3
         public const float JumpForce = 8f;
         public const float GroundY = 0.5f;
 
+        const float PlayerRadius = 0.42f;
+        const float PlayerHeight = 1.6f;
+        const float SkinWidth = 0.03f;
+
         public static MovementState Step(MovementState state, PlayerInput input)
         {
             Vector3 moveDir = new Vector3(input.x, 0f, input.z);
@@ -36,21 +40,28 @@ namespace Delivery3
                 moveDir.Normalize();
 
             Vector3 worldDir = Quaternion.Euler(0f, input.yaw, 0f) * moveDir;
-            state.position += worldDir * (Speed * Tick);
+            Vector3 horizontalDelta = worldDir * (Speed * Tick);
 
-            // Solo saltar si está apoyado en el suelo y sin velocidad vertical activa
-            if (input.jump && state.position.y <= GroundY + 0.001f && Mathf.Approximately(state.verticalVelocity, 0f))
+            state.position = MoveHorizontalWithCollisions(state.position, horizontalDelta);
+
+            bool grounded = IsGrounded(state.position, out float groundHeight);
+            if (input.jump && grounded && Mathf.Approximately(state.verticalVelocity, 0f))
             {
-                state.position.y = GroundY;
+                state.position.y = groundHeight;
                 state.verticalVelocity = JumpForce;
             }
 
-            if (state.position.y > GroundY || state.verticalVelocity != 0f)
+            if (!grounded || state.verticalVelocity != 0f)
             {
                 state.verticalVelocity += Gravity * Tick;
                 state.position.y += state.verticalVelocity * Tick;
 
-                if (state.position.y <= GroundY)
+                if (state.verticalVelocity <= 0f && IsGrounded(state.position, out float landHeight) && state.position.y <= landHeight)
+                {
+                    state.position.y = landHeight;
+                    state.verticalVelocity = 0f;
+                }
+                else if (state.position.y <= GroundY)
                 {
                     state.position.y = GroundY;
                     state.verticalVelocity = 0f;
@@ -65,6 +76,66 @@ namespace Delivery3
             }
 
             return state;
+        }
+
+        static Vector3 MoveHorizontalWithCollisions(Vector3 pos, Vector3 delta)
+        {
+            float dist = delta.magnitude;
+            if (dist < 0.0001f)
+                return pos;
+
+            Vector3 dir = delta / dist;
+            GetCapsulePoints(pos, out Vector3 p1, out Vector3 p2);
+
+            if (Physics.CapsuleCast(p1, p2, PlayerRadius, dir, out RaycastHit hit, dist + SkinWidth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                float safeDist = Mathf.Max(0f, hit.distance - SkinWidth);
+                pos += dir * safeDist;
+
+                float remaining = dist - safeDist;
+                Vector3 slideDir = Vector3.ProjectOnPlane(dir, hit.normal);
+                slideDir.y = 0f;
+
+                if (remaining > 0.0001f && slideDir.sqrMagnitude > 0.0001f)
+                {
+                    slideDir.Normalize();
+                    GetCapsulePoints(pos, out p1, out p2);
+                    if (!Physics.CapsuleCast(p1, p2, PlayerRadius, slideDir, out RaycastHit hit2, remaining + SkinWidth, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        pos += slideDir * remaining;
+                    }
+                    else
+                    {
+                        pos += slideDir * Mathf.Max(0f, hit2.distance - SkinWidth);
+                    }
+                }
+            }
+            else
+            {
+                pos += delta;
+            }
+
+            return pos;
+        }
+
+        static bool IsGrounded(Vector3 pos, out float groundY)
+        {
+            groundY = GroundY;
+            Vector3 origin = pos + Vector3.up * 0.6f;
+
+            if (Physics.SphereCast(origin, PlayerRadius * 0.85f, Vector3.down, out RaycastHit hit, 0.75f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                groundY = Mathf.Max(GroundY, hit.point.y);
+                return pos.y <= groundY + 0.03f;
+            }
+
+            return pos.y <= GroundY + 0.001f;
+        }
+
+        static void GetCapsulePoints(Vector3 pos, out Vector3 bottom, out Vector3 top)
+        {
+            bottom = pos + Vector3.up * (PlayerRadius + 0.35f);
+            top = pos + Vector3.up * Mathf.Max(PlayerRadius + 0.4f, PlayerHeight - PlayerRadius);
         }
     }
 
@@ -284,7 +355,6 @@ namespace Delivery3
             }
             else
             {
-                // Solo suavizado horizontal; Y nunca usa offset para evitar doble salto visual
                 m_visualErrorOffset.x -= delta.x;
                 m_visualErrorOffset.y = 0f;
                 m_visualErrorOffset.z -= delta.z;
