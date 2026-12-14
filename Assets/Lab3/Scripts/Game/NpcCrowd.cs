@@ -34,11 +34,17 @@ namespace Delivery3
         }
 
         readonly List<Npc> m_npcs = new List<Npc>();
+        NavMeshPath m_sharedPath;
 
         LobbyServer m_server;
         LinkingContext m_linking;
         ReplicationManagerServer m_replication;
         bool m_frozen;
+
+        void Awake()
+        {
+            m_sharedPath = new NavMeshPath();
+        }
 
         public void Spawn(
             LobbyServer server,
@@ -134,7 +140,7 @@ namespace Delivery3
                 {
                     player = player,
                     groundPosition = position,
-                    stateUntil = Time.time + Random.Range(0.2f, 2f),
+                    stateUntil = Time.time + 0.25f + (i * 0.12f),
                     nextJumpAt = Time.time + JumpDelay()
                 });
 
@@ -373,12 +379,14 @@ namespace Delivery3
 
         bool ChoosePath(Npc npc)
         {
-            NavMeshPath path = new NavMeshPath();
+            if (m_sharedPath == null)
+                m_sharedPath = new NavMeshPath();
 
-            for (int i = 0; i < 10; i++)
+            float radius = Mathf.Max(wanderRadius, spawnRadius * 0.65f);
+
+            for (int i = 0; i < 4; i++)
             {
                 Vector3 destination;
-                float radius = Mathf.Max(wanderRadius, spawnRadius * 0.65f);
 
                 if (!TrySample(npc.groundPosition, radius, out destination))
                     continue;
@@ -399,14 +407,14 @@ namespace Delivery3
                         npc.groundPosition,
                         destination,
                         NavMesh.AllAreas,
-                        path) ||
-                    path.status != NavMeshPathStatus.PathComplete ||
-                    path.corners.Length < 2)
+                        m_sharedPath) ||
+                    m_sharedPath.status != NavMeshPathStatus.PathComplete ||
+                    m_sharedPath.corners.Length < 2)
                 {
                     continue;
                 }
 
-                npc.corners = path.corners;
+                npc.corners = m_sharedPath.corners;
                 npc.corner = 1;
                 return true;
             }
@@ -419,7 +427,7 @@ namespace Delivery3
             float radius,
             out Vector3 position)
         {
-            for (int attempt = 0; attempt < 40; attempt++)
+            for (int attempt = 0; attempt < 12; attempt++)
             {
                 Vector2 offset = Random.insideUnitCircle * radius;
                 Vector3 candidate =
@@ -430,7 +438,7 @@ namespace Delivery3
                 if (NavMesh.SamplePosition(
                         candidate,
                         out hit,
-                        2f,
+                        3f,
                         NavMesh.AllAreas))
                 {
                     position = hit.position;
