@@ -93,6 +93,9 @@ namespace Delivery3
             if (sequence <= m_lastSequence)
                 return;
 
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != LobbySession.GameScene)
+                return;
+
             m_lastSequence = sequence;
             CurrentPacketTick = sequence;
             m_clock.OnPacket(sequence);

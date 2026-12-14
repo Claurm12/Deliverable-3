@@ -26,6 +26,29 @@ namespace Delivery3
             return drag;
         }
 
+        public static void ResetInputs()
+        {
+            MoveW = false;
+            MoveS = false;
+            MoveA = false;
+            MoveD = false;
+            JumpRequested = false;
+            ShootRequested = false;
+            IsTypingInChat = false;
+            IsRotatingCamera = false;
+            s_cameraDrag = Vector2.zero;
+        }
+
+        void OnEnable()
+        {
+            ResetInputs();
+        }
+
+        void OnDisable()
+        {
+            ResetInputs();
+        }
+
         private GUIStyle m_hunterCardStyle;
         private GUIStyle m_chasedCardStyle;
         private GUIStyle m_panelStyle;

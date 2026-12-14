@@ -935,6 +935,7 @@ namespace Delivery3
                 Broadcast("CHAT:* We need at least two players to start!");
                 return;
             }
+
             ResetMatchState();
 
             int hunterIndex = UnityEngine.Random.Range(0, m_players.Count);

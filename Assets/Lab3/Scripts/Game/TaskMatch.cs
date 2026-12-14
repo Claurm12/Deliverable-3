@@ -59,6 +59,12 @@ namespace Delivery3
             if (LobbyGUI.NeedsSession())
                 return;
 
+            if (SceneManager.GetActiveScene().name != LobbySession.GameScene)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
             LobbySession session = LobbySession.Instance;
 
             if (session.IsHost)

@@ -265,6 +265,7 @@ namespace Delivery3
 
                 case "START":
                     Log("[CLIENT " + userName + "] The host has started the game");
+                    ResetMatchReplication();
                     if (GameStarted != null)
                         GameStarted();
                     break;
@@ -315,6 +316,15 @@ namespace Delivery3
         public void InitReplication()
         {
             EnsureReplicationComponents();
+        }
+
+        public void ResetMatchReplication()
+        {
+            if (m_linkingContext != null)
+                m_linkingContext.Clear();
+
+            if (m_replicationClient != null)
+                m_replicationClient.ResetState();
         }
     }
 }
