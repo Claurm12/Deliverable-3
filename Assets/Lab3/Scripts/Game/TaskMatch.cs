@@ -24,6 +24,7 @@ namespace Delivery3
             public float radius;
             public float required;
             public float progress;
+            public float displayProgress;
             public bool complete;
             public float completedAt;
             public float lastMashTime;
@@ -175,7 +176,7 @@ namespace Delivery3
                     }
 
                     taskPos = chosenSpawn.position;
-                    server.SpawnInformantNpc(chosenSpawn.position, chosenSpawn.eulerAngles.y);
+                    server.SpawnInformantNpc(chosenSpawn.position, chosenSpawn.eulerAngles.y + 180f);
                 }
 
                 TaskData td = new TaskData
@@ -205,10 +206,11 @@ namespace Delivery3
 
         void Update()
         {
+            UpdateLocalInteraction();
+            UpdateDisplayProgress();
             UpdateCircles();
             UpdateAlarmLights();
             UpdateTaskArrow();
-            UpdateLocalInteraction();
 
             if (!string.IsNullOrEmpty(m_result) && m_resultShownAt < 0f)
                 m_resultShownAt = Time.time;
@@ -220,6 +222,59 @@ namespace Delivery3
                     LobbySession.Instance.Client.ResetMatchReplication();
 
                 SceneManager.LoadScene(LobbySession.RoomScene);
+            }
+        }
+
+        void UpdateDisplayProgress()
+        {
+            bool isHost = m_server != null;
+            Keyboard kb = Keyboard.current;
+            bool holdingE = kb != null && kb.eKey.isPressed && !GameUI.IsTypingInChat && Application.isFocused;
+
+            for (int i = 0; i < m_tasks.Count; i++)
+            {
+                TaskData task = m_tasks[i];
+
+                if (task.complete)
+                {
+                    task.displayProgress = task.required;
+                    continue;
+                }
+
+                if (isHost)
+                {
+                    task.displayProgress = task.progress;
+                    continue;
+                }
+
+                bool locallyAdvancing =
+                    i == m_activeTaskIndex &&
+                    ((task.type == TaskType.StandZone) ||
+                     ((task.type == TaskType.HoldKey || task.type == TaskType.TalkToNpc) && holdingE));
+
+                if (locallyAdvancing)
+                {
+                    float maxPredicted = Mathf.Min(task.required * 0.98f, task.progress + 0.6f);
+                    if (task.displayProgress < maxPredicted)
+                        task.displayProgress = Mathf.Min(maxPredicted, task.displayProgress + Time.deltaTime);
+                }
+
+                if (task.progress > task.displayProgress)
+                {
+                    float catchUpSpeed = Mathf.Max(2.5f, (task.progress - task.displayProgress) * 10f);
+                    task.displayProgress = Mathf.MoveTowards(task.displayProgress, task.progress, catchUpSpeed * Time.deltaTime);
+                }
+                else if (task.progress < task.displayProgress)
+                {
+                    if (task.type == TaskType.KeyCombo && task.progress <= 0.001f)
+                    {
+                        task.displayProgress = 0f;
+                    }
+                    else if (task.type == TaskType.CarAlarmMash)
+                    {
+                        task.displayProgress = Mathf.MoveTowards(task.displayProgress, task.progress, 2f * Time.deltaTime);
+                    }
+                }
             }
         }
 
@@ -337,6 +392,8 @@ namespace Delivery3
                     }
                     else
                     {
+                        if (m_holdSendTimer > 0.02f)
+                            client.SendTaskAction(m_activeTaskIndex, m_holdSendTimer);
                         m_holdSendTimer = 0f;
                     }
                     break;
@@ -726,14 +783,22 @@ namespace Delivery3
 
         public override void Read(BinaryReader reader)
         {
-            m_ready = reader.ReadBoolean();
-            m_remaining = reader.ReadSingle();
-            m_result = reader.ReadString();
-
+            bool netReady = reader.ReadBoolean();
+            float netRemaining = reader.ReadSingle();
+            string netResult = reader.ReadString();
             int count = reader.ReadInt32();
 
             if (count < 0 || count > 31)
                 throw new InvalidDataException("Bad task count: " + count);
+
+            bool isHostInstance = m_server != null;
+
+            if (!isHostInstance)
+            {
+                m_ready = netReady;
+                m_remaining = netRemaining;
+                m_result = netResult;
+            }
 
             while (m_tasks.Count < count)
                 m_tasks.Add(new TaskData());
@@ -753,24 +818,33 @@ namespace Delivery3
 
             for (int i = 0; i < count; i++)
             {
-                TaskData task = m_tasks[i];
-
-                task.type = (TaskType)reader.ReadByte();
-                task.position = new Vector3(
+                TaskType netType = (TaskType)reader.ReadByte();
+                Vector3 netPos = new Vector3(
                     reader.ReadSingle(),
                     reader.ReadSingle(),
                     reader.ReadSingle());
+                float netRadius = reader.ReadSingle();
+                float netRequired = reader.ReadSingle();
+                float netProgress = reader.ReadSingle();
+                bool netComplete = reader.ReadBoolean();
 
-                task.radius = reader.ReadSingle();
-                task.required = reader.ReadSingle();
-                task.progress = reader.ReadSingle();
+                if (isHostInstance)
+                    continue;
 
-                bool complete = reader.ReadBoolean();
+                TaskData task = m_tasks[i];
+                task.type = netType;
+                task.position = netPos;
+                task.radius = netRadius;
+                task.required = netRequired;
+                task.progress = netProgress;
 
-                if (complete && !task.complete)
+                if (netComplete && !task.complete)
+                {
                     task.completedAt = Time.time;
+                    task.displayProgress = task.required;
+                }
 
-                task.complete = complete;
+                task.complete = netComplete;
             }
         }
 
@@ -827,12 +901,14 @@ namespace Delivery3
                     ? new Color(0.2f, 0.85f, 1f)
                     : (task.type == TaskType.KeyCombo ? new Color(0.85f, 0.3f, 1f) : Color.red);
 
+                float shown = task.complete ? task.required : task.displayProgress;
+
                 Color color = task.complete
                     ? Color.green
                     : Color.Lerp(
                         baseColor,
                         Color.green,
-                        Mathf.Clamp01(task.progress / task.required));
+                        Mathf.Clamp01(shown / Mathf.Max(0.01f, task.required)));
 
                 Material material = task.circle.sharedMaterial;
 
@@ -1075,7 +1151,8 @@ namespace Delivery3
                     GUILayout.Label(subtitle, m_promptSubStyle);
                     GUILayout.Space(6);
 
-                    float pct = Mathf.Clamp01(active.progress / Mathf.Max(0.01f, active.required));
+                    float shown = active.complete ? active.required : active.displayProgress;
+                    float pct = Mathf.Clamp01(shown / Mathf.Max(0.01f, active.required));
                     Rect barRect = GUILayoutUtility.GetRect(pw - 40f, 16f);
                     GUI.DrawTexture(barRect, m_barBgTex);
                     GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width * pct, barRect.height), m_barFillTex);
