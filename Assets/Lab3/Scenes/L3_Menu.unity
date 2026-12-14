@@ -301,7 +301,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3904295990803084440, guid: 79cf6cc1e15a2c446b498fe5f0410089, type: 3}
       propertyPath: networkPrefabs.Array.size
-      value: 4
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3904295990803084440, guid: 79cf6cc1e15a2c446b498fe5f0410089, type: 3}
       propertyPath: 'networkPrefabs.Array.data[0]'
@@ -319,6 +319,10 @@ PrefabInstance:
       propertyPath: 'networkPrefabs.Array.data[3]'
       value: 
       objectReference: {fileID: 7478225697116208144, guid: 6fb37f825ee63264b9c2600bf1a52006, type: 3}
+    - target: {fileID: 3904295990803084440, guid: 79cf6cc1e15a2c446b498fe5f0410089, type: 3}
+      propertyPath: 'networkPrefabs.Array.data[4]'
+      value: 
+      objectReference: {fileID: 6967217903730717415, guid: dd97fe2ade8db1b4695c367e0144e5bf, type: 3}
     - target: {fileID: 7288640240393544682, guid: 79cf6cc1e15a2c446b498fe5f0410089, type: 3}
       propertyPath: m_Name
       value: LobbySession

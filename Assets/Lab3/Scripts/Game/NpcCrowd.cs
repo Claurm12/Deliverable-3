@@ -57,12 +57,18 @@ namespace Delivery3
                 return;
             }
 
+            int informantIdx = GameManager.Instance != null
+                ? GameManager.Instance.informantPrefabIndex
+                : -1;
+
             List<int> types = new List<int>();
 
             for (int i = 1; i < prefabs.Length && i < NetBullet.TypeId; i++)
             {
-                if (prefabs[i] != null &&
-                    prefabs[i].GetComponent<NetPlayer>() != null)
+                if (i != informantIdx &&
+                    prefabs[i] != null &&
+                    prefabs[i].GetComponent<NetPlayer>() != null &&
+                    prefabs[i].GetComponent<InformantNpc>() == null)
                 {
                     types.Add(i);
                 }

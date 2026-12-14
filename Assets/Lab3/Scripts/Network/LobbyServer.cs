@@ -13,7 +13,7 @@ namespace Delivery3
         public int port = 9050;
         public int maxPlayers = 4;
 
-        [Header("0 = Hunter | 1..N = Chased Prefabs")]
+        [Header("0 = Hunter | 1..N = Chased Prefabs | Last = Informant")]
         public GameObject[] networkPrefabs;
 
         public string LocalHostIP { get; private set; } = "127.0.0.1";
@@ -60,6 +60,7 @@ namespace Delivery3
 
         NpcCrowd m_npcCrowd;
         TaskMatch m_taskMatch;
+        readonly List<int> m_informantIds = new List<int>();
 
         private float m_tickTimer;
         private const float ServerTickRate = 0.05f;
@@ -249,6 +250,9 @@ namespace Delivery3
                 }
             }
 
+            for (int i = 0; i < m_informantIds.Count; i++)
+                m_replicationServer.MarkUpdate(m_informantIds[i]);
+
             if (m_taskMatch != null)
                 m_replicationServer.MarkUpdate(m_taskMatch.id);
 
@@ -295,6 +299,7 @@ namespace Delivery3
                         RemovePlayer(player, "left");
                     Drop(from);
                     break;
+
                 case "TASK":
                     if (player == null || !Started || MatchEnded || m_taskMatch == null) break;
                     string[] tParts = content.Split(',');
@@ -376,7 +381,26 @@ namespace Delivery3
             if (networkPrefabs == null || networkPrefabs.Length <= 1)
                 return 0;
 
-            return UnityEngine.Random.Range(1, networkPrefabs.Length);
+            int informantIdx = GameManager.Instance != null
+                ? GameManager.Instance.informantPrefabIndex
+                : networkPrefabs.Length - 1;
+
+            List<int> validChasedIndices = new List<int>();
+            for (int i = 1; i < networkPrefabs.Length; i++)
+            {
+                if (i == informantIdx || networkPrefabs[i] == null)
+                    continue;
+
+                if (networkPrefabs[i].GetComponent<InformantNpc>() != null)
+                    continue;
+
+                validChasedIndices.Add(i);
+            }
+
+            if (validChasedIndices.Count == 0)
+                return 1 < networkPrefabs.Length ? 1 : 0;
+
+            return validChasedIndices[UnityEngine.Random.Range(0, validChasedIndices.Count)];
         }
 
         static void HideServerVisuals(GameObject go)
@@ -447,6 +471,83 @@ namespace Delivery3
 
             m_linkingContext.Register(go, id);
             return go;
+        }
+
+        public int SpawnInformantNpc(Vector3 position, float yaw)
+        {
+            if (m_linkingContext == null)
+                return -1;
+
+            int informantIdx = GameManager.Instance != null
+                ? GameManager.Instance.informantPrefabIndex
+                : (networkPrefabs != null ? networkPrefabs.Length - 1 : 0);
+
+            GameObject go = null;
+            if (networkPrefabs != null &&
+                informantIdx >= 0 &&
+                informantIdx < networkPrefabs.Length &&
+                networkPrefabs[informantIdx] != null)
+            {
+                go = Instantiate(networkPrefabs[informantIdx], position, Quaternion.Euler(0f, yaw, 0f));
+            }
+            else if (GameManager.Instance != null)
+            {
+                go = GameManager.Instance.InstantiateInformantPrefab(out byte fallbackType);
+                informantIdx = fallbackType;
+                go.transform.position = position;
+                go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+            else
+            {
+                go = new GameObject("ServerInformant");
+                go.transform.position = position;
+                go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+
+            go.name = "ServerInformant_" + m_informantIds.Count;
+            DontDestroyOnLoad(go);
+
+            NetObject netObj = go.GetComponent<NetObject>();
+            if (netObj == null)
+                netObj = go.AddComponent<InformantNpc>();
+
+            int netId = m_linkingContext.Register(go);
+            netObj.id = netId;
+            netObj.type = (byte)Mathf.Max(0, informantIdx);
+            netObj.AuthoritativePosition = position;
+            netObj.AuthoritativeYaw = yaw;
+            netObj.HasAuthoritativeState = true;
+
+            HideServerVisuals(go);
+            m_informantIds.Add(netId);
+
+            if (m_replicationServer != null)
+            {
+                m_replicationServer.MarkCreate(netId);
+                m_replicationServer.MarkUpdate(netId);
+            }
+
+            return netId;
+        }
+
+        void DestroyInformants()
+        {
+            for (int i = 0; i < m_informantIds.Count; i++)
+            {
+                int id = m_informantIds[i];
+                if (m_linkingContext != null)
+                {
+                    GameObject go = m_linkingContext.Find(id);
+                    if (go != null)
+                        Destroy(go);
+                    m_linkingContext.Unregister(id);
+                }
+            }
+            m_informantIds.Clear();
+
+            InformantNpc[] leftovers = FindObjectsOfType<InformantNpc>();
+            for (int i = 0; i < leftovers.Length; i++)
+                Destroy(leftovers[i].gameObject);
         }
 
         public void ApplyInputFromHost(int objectId, PlayerInput input)
@@ -1034,6 +1135,8 @@ namespace Delivery3
 
         void ResetMatchState()
         {
+            DestroyInformants();
+
             if (m_linkingContext != null)
                 m_linkingContext.Clear();
 
@@ -1090,6 +1193,8 @@ namespace Delivery3
         {
             foreach (ServerBullet b in m_bullets)
                 DestroyBullet(b.id);
+
+            DestroyInformants();
 
             m_bullets.Clear();
             m_positionHistory.Clear();

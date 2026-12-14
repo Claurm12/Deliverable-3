@@ -27,7 +27,6 @@ namespace Delivery3
             public bool complete;
             public float completedAt;
             public float lastMashTime;
-            public NetPlayer targetNpc;
             public Light alarmLight;
             public LineRenderer circle;
         }
@@ -148,11 +147,6 @@ namespace Delivery3
 
             points = prioritized.ToArray();
 
-            NpcCrowd crowd = FindObjectOfType<NpcCrowd>();
-            List<NetPlayer> availableNpcs = new List<NetPlayer>();
-            if (crowd != null)
-                availableNpcs.AddRange(crowd.Players);
-
             for (int i = 0; i < needed; i++)
             {
                 TaskPoint pt = points[i];
@@ -163,22 +157,35 @@ namespace Delivery3
                 else if (pt.taskType == TaskType.TalkToNpc)
                     req = 3.5f;
 
+                Vector3 taskPos = pt.transform.position;
+
+                if (pt.taskType == TaskType.TalkToNpc)
+                {
+                    Transform chosenSpawn = pt.transform;
+                    if (pt.npcSpawnPoints != null && pt.npcSpawnPoints.Length > 0)
+                    {
+                        List<Transform> validSpawns = new List<Transform>();
+                        for (int s = 0; s < pt.npcSpawnPoints.Length; s++)
+                        {
+                            if (pt.npcSpawnPoints[s] != null)
+                                validSpawns.Add(pt.npcSpawnPoints[s]);
+                        }
+                        if (validSpawns.Count > 0)
+                            chosenSpawn = validSpawns[Random.Range(0, validSpawns.Count)];
+                    }
+
+                    taskPos = chosenSpawn.position;
+                    server.SpawnInformantNpc(chosenSpawn.position, chosenSpawn.eulerAngles.y);
+                }
+
                 TaskData td = new TaskData
                 {
                     type = pt.taskType,
-                    position = pt.transform.position,
+                    position = taskPos,
                     radius = Mathf.Max(0.5f, pt.radius),
                     required = req,
                     alarmLight = pt.alarmLight
                 };
-
-                if (pt.taskType == TaskType.TalkToNpc && availableNpcs.Count > 0)
-                {
-                    int idx = Random.Range(0, availableNpcs.Count);
-                    td.targetNpc = availableNpcs[idx];
-                    availableNpcs.RemoveAt(idx);
-                    td.position = td.targetNpc.LogicPosition;
-                }
 
                 m_tasks.Add(td);
             }
@@ -653,34 +660,6 @@ namespace Delivery3
                 if (task.complete)
                     continue;
 
-                if (task.type == TaskType.TalkToNpc)
-                {
-                    if (task.targetNpc == null)
-                    {
-                        NpcCrowd crowd = FindObjectOfType<NpcCrowd>();
-                        if (crowd != null)
-                        {
-                            List<NetPlayer> aliveNpcs = new List<NetPlayer>();
-                            foreach (NetPlayer candidate in crowd.Players)
-                            {
-                                if (candidate != null && !candidate.isDead && !IsNpcAlreadyAssigned(candidate))
-                                    aliveNpcs.Add(candidate);
-                            }
-
-                            if (aliveNpcs.Count > 0)
-                            {
-                                task.targetNpc = aliveNpcs[Random.Range(0, aliveNpcs.Count)];
-                                task.required = 3.5f;
-                            }
-                        }
-                    }
-
-                    if (task.targetNpc != null && !task.targetNpc.isDead)
-                        task.position = task.targetNpc.LogicPosition;
-                    else if (task.targetNpc != null && task.targetNpc.isDead)
-                        task.type = TaskType.StandZone;
-                }
-
                 if (task.type == TaskType.StandZone)
                 {
                     bool occupied = false;
@@ -723,16 +702,6 @@ namespace Delivery3
             }
 
             CheckAllTasksComplete();
-        }
-
-        bool IsNpcAlreadyAssigned(NetPlayer npc)
-        {
-            for (int i = 0; i < m_tasks.Count; i++)
-            {
-                if (m_tasks[i].targetNpc == npc)
-                    return true;
-            }
-            return false;
         }
 
         public override void Write(BinaryWriter writer)

@@ -905,6 +905,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &119673895
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1341,6 +1342,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &193463218
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1485,6 +1487,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &217170556
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1649,6 +1652,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &230825835
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1923,6 +1927,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &261469540
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2590,6 +2595,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &305929584
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2708,6 +2714,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &317160458
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2876,6 +2883,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &350363213
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3180,6 +3188,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &367095799
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3274,6 +3283,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &373646467
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3368,6 +3378,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &380509046
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4068,6 +4079,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &450852534
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4560,6 +4572,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &478066617
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4794,6 +4807,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &522458042
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5094,6 +5108,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &531204662
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5258,6 +5273,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &545441593
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5926,6 +5942,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &655626976
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6044,6 +6061,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &682250620
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6450,6 +6468,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &722369270
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6902,6 +6921,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &752222091
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7062,6 +7082,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &753665454
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7712,6 +7733,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &830958038
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7880,6 +7902,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &836576086
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8336,6 +8359,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &901373754
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9328,6 +9352,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1031747657
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9454,6 +9479,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1045143357
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9580,6 +9606,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1058549293
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9724,54 +9751,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4836639314595006, guid: b3b30da2af31dfe44b078040b1ed3e5e, type: 3}
   m_PrefabInstance: {fileID: 1080332034}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1099568807
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1099568808}
-  - component: {fileID: 1099568809}
-  m_Layer: 0
-  m_Name: Task (16)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1099568808
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099568807}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -23.8, y: 0, z: 6.76}
-  m_LocalScale: {x: 2.3877, y: 2.3877, z: 2.3877}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1229277148}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1099568809
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1099568807}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
-  taskType: 3
-  radius: 107.5
-  durationOrHits: 6
-  alarmLight: {fileID: 0}
 --- !u!1001 &1106978240
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10152,6 +10131,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1159626831
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10270,6 +10250,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1 &1172603891
 GameObject:
   m_ObjectHideFlags: 0
@@ -10693,7 +10674,11 @@ Transform:
   - {fileID: 1906523975}
   - {fileID: 173387681}
   - {fileID: 1478421080}
-  - {fileID: 1099568808}
+  - {fileID: 2113550931}
+  - {fileID: 1495420262}
+  - {fileID: 1314698862}
+  - {fileID: 1688616728}
+  - {fileID: 1622706308}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1229333711
@@ -10744,6 +10729,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1242356054
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11280,6 +11266,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4128306671338548, guid: 4bfd76daaa0019345a2683685787cf68, type: 3}
   m_PrefabInstance: {fileID: 1295436131}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1314698861
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1314698862}
+  - component: {fileID: 1314698863}
+  m_Layer: 0
+  m_Name: Task (18)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1314698862
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1314698861}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.1, y: -0.993, z: 36.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1229277148}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1314698863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1314698861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
+  taskType: 3
+  radius: 2
+  durationOrHits: 6
+  alarmLight: {fileID: 0}
+  npcSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1001 &1317790552
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11626,6 +11666,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1382727380
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11806,6 +11847,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1394511431
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11902,6 +11944,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21e8b380e78e600499e8b196a506a380, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Delivery3.GameManager
+  informantPrefabIndex: 4
 --- !u!4 &1395177006
 Transform:
   m_ObjectHideFlags: 0
@@ -12213,6 +12256,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1427321010
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12571,6 +12615,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1486706437
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12703,6 +12748,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4158114889616244, guid: 82fdd33e0a72720488080e8864a1f4bf, type: 3}
   m_PrefabInstance: {fileID: 1494594748}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1495420261
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1495420262}
+  - component: {fileID: 1495420263}
+  m_Layer: 0
+  m_Name: Task (17)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1495420262
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1495420261}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -50.2, y: -0.993, z: 74.3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1229277148}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1495420263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1495420261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
+  taskType: 3
+  radius: 2
+  durationOrHits: 6
+  alarmLight: {fileID: 0}
+  npcSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1001 &1499006146
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12921,6 +13020,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1550716611
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13167,6 +13267,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1593988812
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13261,6 +13362,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1600328448
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13503,6 +13605,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1621798116
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13577,6 +13680,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5121258889201612317, guid: 5d32668dd4a79d24ab029c5e75ccd9ad, type: 3}
   m_PrefabInstance: {fileID: 1621798116}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1622706307
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1622706308}
+  - component: {fileID: 1622706309}
+  m_Layer: 0
+  m_Name: Task (20)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1622706308
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1622706307}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -74.8, y: -0.993, z: 16}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1229277148}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1622706309
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1622706307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
+  taskType: 3
+  radius: 2
+  durationOrHits: 6
+  alarmLight: {fileID: 0}
+  npcSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1001 &1662201670
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13931,6 +14088,60 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1688616727
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1688616728}
+  - component: {fileID: 1688616729}
+  m_Layer: 0
+  m_Name: Task (19)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1688616728
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1688616727}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.1, y: -0.993, z: -7.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1229277148}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1688616729
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1688616727}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
+  taskType: 3
+  radius: 2
+  durationOrHits: 6
+  alarmLight: {fileID: 0}
+  npcSpawnPoints:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!1001 &1690946695
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14025,6 +14236,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1699824968
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14213,6 +14425,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1721300917
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14579,6 +14792,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1738240501
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15035,6 +15249,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1783003023
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15129,6 +15344,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1804118781
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15289,6 +15505,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1809563059
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15651,6 +15868,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1863328852
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16071,6 +16289,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1905884374
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16197,6 +16416,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1 &1911496647
 GameObject:
   m_ObjectHideFlags: 0
@@ -16420,6 +16640,7 @@ MonoBehaviour:
   radius: 2
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1 &1921873147
 GameObject:
   m_ObjectHideFlags: 0
@@ -16735,6 +16956,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 6
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &1934693987
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17985,6 +18207,7 @@ MonoBehaviour:
   radius: 2.5
   durationOrHits: 5
   alarmLight: {fileID: 0}
+  npcSpawnPoints: []
 --- !u!1001 &2062265732
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -18241,6 +18464,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4781036963168268, guid: e6ef01c18f3b9b647b9baaec4b8cb1a5, type: 3}
   m_PrefabInstance: {fileID: 2107595886}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2113550930
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2113550931}
+  - component: {fileID: 2113550932}
+  m_Layer: 0
+  m_Name: Task (16)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2113550931
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113550930}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -50.2, y: -0.993, z: -11.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1229277148}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2113550932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113550930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b5f00d08788d14fa8da744f19f3b63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Delivery3.TaskPoint
+  taskType: 3
+  radius: 2
+  durationOrHits: 6
+  alarmLight: {fileID: 0}
+  npcSpawnPoints:
+  - {fileID: 2113550931}
+  - {fileID: 1495420262}
+  - {fileID: 1314698862}
+  - {fileID: 1688616728}
+  - {fileID: 1622706308}
 --- !u!1001 &2124614043
 PrefabInstance:
   m_ObjectHideFlags: 0

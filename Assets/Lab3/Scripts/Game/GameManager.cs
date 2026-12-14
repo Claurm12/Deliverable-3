@@ -7,6 +7,9 @@ namespace Delivery3
     {
         public static GameManager Instance { get; private set; }
 
+        [Header("Índice del prefab del Informante dentro de networkPrefabs")]
+        public int informantPrefabIndex = 3;
+
         private int m_myObjectId;
 
         void Awake()
@@ -195,6 +198,22 @@ namespace Delivery3
             }
 
             return null;
+        }
+
+        public GameObject InstantiateInformantPrefab(out byte prefabType)
+        {
+            prefabType = (byte)Mathf.Max(0, informantPrefabIndex);
+            GameObject[] prefabs = GetPrefabs(LobbySession.Instance);
+
+            if (prefabs != null &&
+                informantPrefabIndex >= 0 &&
+                informantPrefabIndex < prefabs.Length &&
+                prefabs[informantPrefabIndex] != null)
+            {
+                return Instantiate(prefabs[informantPrefabIndex]);
+            }
+
+            return new GameObject("Informant");
         }
 
         public void SpawnAndSendBullet(
