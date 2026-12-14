@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace Delivery3
@@ -18,12 +19,16 @@ namespace Delivery3
 
         class TaskData
         {
+            public TaskType type;
             public Vector3 position;
             public float radius;
             public float required;
             public float progress;
             public bool complete;
             public float completedAt;
+            public float lastMashTime;
+            public NetPlayer targetNpc;
+            public Light alarmLight;
             public LineRenderer circle;
         }
 
@@ -41,6 +46,11 @@ namespace Delivery3
         float m_resultShownAt = -1f;
         bool m_returningToLobby;
 
+        int m_activeTaskIndex = -1;
+        float m_holdSendTimer;
+        KeyCode[] m_comboSequence;
+        int m_comboStep;
+
         GameObject m_taskArrow;
         Mesh m_arrowMesh;
         Material m_arrowMaterial;
@@ -48,11 +58,16 @@ namespace Delivery3
 
         private GUIStyle m_boxStyle;
         private GUIStyle m_textStyle;
+        private GUIStyle m_promptCardStyle;
+        private GUIStyle m_promptTitleStyle;
+        private GUIStyle m_promptSubStyle;
         private GUIStyle m_winCardStyle;
         private GUIStyle m_loseCardStyle;
         private GUIStyle m_endTitleStyle;
         private GUIStyle m_endSubStyle;
         private Texture2D m_shadowTex;
+        private Texture2D m_barBgTex;
+        private Texture2D m_barFillTex;
 
         void Start()
         {
@@ -85,7 +100,7 @@ namespace Delivery3
                     chased++;
             }
 
-            int needed = 3 + 2 * (chased - 1);
+            int needed = 5 + 2 * (chased - 1);
             TaskPoint[] points = FindObjectsOfType<TaskPoint>();
 
             if (chased < 1 || points.Length < needed)
@@ -113,22 +128,65 @@ namespace Delivery3
                 points[j] = temp;
             }
 
+            List<TaskPoint> prioritized = new List<TaskPoint>();
+            HashSet<TaskType> usedTypes = new HashSet<TaskType>();
+
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (!usedTypes.Contains(points[i].taskType))
+                {
+                    usedTypes.Add(points[i].taskType);
+                    prioritized.Add(points[i]);
+                }
+            }
+
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (!prioritized.Contains(points[i]))
+                    prioritized.Add(points[i]);
+            }
+
+            points = prioritized.ToArray();
+
+            NpcCrowd crowd = FindObjectOfType<NpcCrowd>();
+            List<NetPlayer> availableNpcs = new List<NetPlayer>();
+            if (crowd != null)
+                availableNpcs.AddRange(crowd.Players);
+
             for (int i = 0; i < needed; i++)
             {
-                float duration = Random.Range(8, 16);
+                TaskPoint pt = points[i];
+                float req = Mathf.Max(1f, pt.durationOrHits);
 
-                if (chased % 2 == 1 && i == 0)
-                    duration = 8f;
+                if (pt.taskType == TaskType.KeyCombo)
+                    req = 4f;
+                else if (pt.taskType == TaskType.TalkToNpc)
+                    req = 3.5f;
 
-                if (chased % 2 == 1 && i == 1)
-                    duration = 15f;
-
-                m_tasks.Add(new TaskData
+                TaskData td = new TaskData
                 {
-                    position = points[i].transform.position,
-                    radius = Mathf.Max(0.5f, points[i].radius),
-                    required = duration
-                });
+                    type = pt.taskType,
+                    position = pt.transform.position,
+                    radius = Mathf.Max(0.5f, pt.radius),
+                    required = req,
+                    alarmLight = pt.alarmLight
+                };
+
+                if (pt.taskType == TaskType.TalkToNpc && availableNpcs.Count > 0)
+                {
+                    int idx = Random.Range(0, availableNpcs.Count);
+                    td.targetNpc = availableNpcs[idx];
+                    availableNpcs.RemoveAt(idx);
+                    td.position = td.targetNpc.LogicPosition;
+                }
+
+                m_tasks.Add(td);
+            }
+
+            for (int i = needed; i < points.Length; i++)
+            {
+                if (points[i].alarmLight != null)
+                    points[i].alarmLight.enabled = false;
             }
 
             m_ready = true;
@@ -141,7 +199,9 @@ namespace Delivery3
         void Update()
         {
             UpdateCircles();
+            UpdateAlarmLights();
             UpdateTaskArrow();
+            UpdateLocalInteraction();
 
             if (!string.IsNullOrEmpty(m_result) && m_resultShownAt < 0f)
                 m_resultShownAt = Time.time;
@@ -149,7 +209,261 @@ namespace Delivery3
             if (!m_returningToLobby && m_resultShownAt >= 0f && Time.time - m_resultShownAt >= ResultDisplaySeconds)
             {
                 m_returningToLobby = true;
+                if (LobbySession.Instance != null && LobbySession.Instance.Client != null)
+                    LobbySession.Instance.Client.ResetMatchReplication();
+
                 SceneManager.LoadScene(LobbySession.RoomScene);
+            }
+        }
+
+        void UpdateAlarmLights()
+        {
+            bool blink = Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
+            for (int i = 0; i < m_tasks.Count; i++)
+            {
+                if (m_tasks[i].alarmLight != null)
+                {
+                    m_tasks[i].alarmLight.enabled =
+                        m_ready && !m_tasks[i].complete &&
+                        (m_tasks[i].type == TaskType.CarAlarmMash || m_tasks[i].type == TaskType.KeyCombo) &&
+                        blink;
+                }
+            }
+        }
+
+        int FindInsideTaskIndex(Vector3 playerPosition)
+        {
+            int bestIndex = -1;
+            float bestDist = float.PositiveInfinity;
+
+            for (int i = 0; i < m_tasks.Count; i++)
+            {
+                TaskData task = m_tasks[i];
+                if (task.complete)
+                    continue;
+
+                Vector3 delta = task.position - playerPosition;
+                if (Mathf.Abs(delta.y) > 1.5f)
+                    continue;
+
+                float distSq = delta.x * delta.x + delta.z * delta.z;
+                if (distSq <= task.radius * task.radius && distSq < bestDist)
+                {
+                    bestDist = distSq;
+                    bestIndex = i;
+                }
+            }
+
+            return bestIndex;
+        }
+
+        void UpdateLocalInteraction()
+        {
+            if (!m_ready || !string.IsNullOrEmpty(m_result) || LobbyGUI.NeedsSession())
+            {
+                m_activeTaskIndex = -1;
+                return;
+            }
+
+            LobbyClient client = LobbySession.Instance.Client;
+            if (client == null ||
+                !client.Teams.TryGetValue(client.userName, out PlayerDTO2 player) ||
+                player.playerRole != "Chased")
+            {
+                m_activeTaskIndex = -1;
+                return;
+            }
+
+            LinkingContext linking = client.GetComponent<LinkingContext>();
+            if (linking == null)
+                linking = FindObjectOfType<LinkingContext>();
+
+            GameObject localPlayer = linking != null
+                ? linking.Find(NetObject.ComputeId(client.userName))
+                : null;
+
+            NetPlayer netPlayer = localPlayer != null
+                ? localPlayer.GetComponent<NetPlayer>()
+                : null;
+
+            if (netPlayer == null || netPlayer.isDead)
+            {
+                m_activeTaskIndex = -1;
+                return;
+            }
+
+            int insideIdx = FindInsideTaskIndex(localPlayer.transform.position);
+
+            if (insideIdx != m_activeTaskIndex)
+            {
+                m_activeTaskIndex = insideIdx;
+                m_holdSendTimer = 0f;
+                m_comboStep = 0;
+
+                if (insideIdx >= 0 && m_tasks[insideIdx].type == TaskType.KeyCombo)
+                    GenerateComboSequence();
+            }
+
+            if (m_activeTaskIndex < 0 || GameUI.IsTypingInChat || !Application.isFocused)
+                return;
+
+            TaskData currentTask = m_tasks[m_activeTaskIndex];
+            if (currentTask.complete)
+                return;
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null)
+                return;
+
+            switch (currentTask.type)
+            {
+                case TaskType.HoldKey:
+                case TaskType.TalkToNpc:
+                    if (kb.eKey.isPressed)
+                    {
+                        m_holdSendTimer += Time.deltaTime;
+                        if (m_holdSendTimer >= 0.2f)
+                        {
+                            client.SendTaskAction(m_activeTaskIndex, m_holdSendTimer);
+                            m_holdSendTimer = 0f;
+                        }
+                    }
+                    else
+                    {
+                        m_holdSendTimer = 0f;
+                    }
+                    break;
+
+                case TaskType.CarAlarmMash:
+                    if (kb.eKey.wasPressedThisFrame)
+                    {
+                        client.SendTaskAction(m_activeTaskIndex, 1f);
+                    }
+                    break;
+
+                case TaskType.KeyCombo:
+                    if (m_comboSequence != null && m_comboStep < m_comboSequence.Length)
+                    {
+                        KeyCode expected = m_comboSequence[m_comboStep];
+                        if (WasComboKeyPressedThisFrame(kb, expected))
+                        {
+                            m_comboStep++;
+                            client.SendTaskAction(m_activeTaskIndex, 1f);
+                        }
+                        else if (AnyOtherComboKeyPressedThisFrame(kb, expected))
+                        {
+                            m_comboStep = 0;
+                            client.SendTaskAction(m_activeTaskIndex, -999f);
+                        }
+                    }
+                    break;
+
+                case TaskType.StandZone:
+                    break;
+            }
+        }
+
+        void GenerateComboSequence()
+        {
+            KeyCode[] pool = { KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.T };
+            m_comboSequence = new KeyCode[4];
+            for (int i = 0; i < 4; i++)
+                m_comboSequence[i] = pool[Random.Range(0, pool.Length)];
+            m_comboStep = 0;
+        }
+
+        static bool WasComboKeyPressedThisFrame(Keyboard kb, KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.Q: return kb.qKey.wasPressedThisFrame;
+                case KeyCode.E: return kb.eKey.wasPressedThisFrame;
+                case KeyCode.R: return kb.rKey.wasPressedThisFrame;
+                case KeyCode.T: return kb.tKey.wasPressedThisFrame;
+                default: return false;
+            }
+        }
+
+        static bool AnyOtherComboKeyPressedThisFrame(Keyboard kb, KeyCode expected)
+        {
+            KeyCode[] pool = { KeyCode.Q, KeyCode.E, KeyCode.R, KeyCode.T };
+            for (int i = 0; i < pool.Length; i++)
+            {
+                if (pool[i] != expected && WasComboKeyPressedThisFrame(kb, pool[i]))
+                    return true;
+            }
+            return false;
+        }
+
+        public void OnPlayerTaskAction(string playerName, int taskIndex, float amount)
+        {
+            if (m_server == null || !m_ready || m_server.MatchEnded)
+                return;
+
+            if (taskIndex < 0 || taskIndex >= m_tasks.Count)
+                return;
+
+            TaskData task = m_tasks[taskIndex];
+            if (task.complete || task.type == TaskType.StandZone)
+                return;
+
+            LobbyServer.Player srvPlayer = null;
+            foreach (LobbyServer.Player p in m_server.Players)
+            {
+                if (p.name == playerName)
+                {
+                    srvPlayer = p;
+                    break;
+                }
+            }
+
+            if (srvPlayer == null || srvPlayer.data.playerRole != "Chased")
+                return;
+
+            GameObject go = m_linking.Find(NetObject.ComputeId(playerName));
+            NetPlayer np = go != null ? go.GetComponent<NetPlayer>() : null;
+            if (np == null || np.isDead)
+                return;
+
+            Vector3 delta = np.LogicPosition - task.position;
+            if (Mathf.Abs(delta.y) > 1.5f)
+                return;
+
+            float distSq = delta.x * delta.x + delta.z * delta.z;
+            if (distSq > (task.radius + 0.5f) * (task.radius + 0.5f))
+                return;
+
+            if (amount <= -900f)
+            {
+                task.progress = 0f;
+                return;
+            }
+
+            float clampedDelta = Mathf.Clamp(amount, 0f, 1.5f);
+            task.progress = Mathf.Min(task.required, task.progress + clampedDelta);
+            task.lastMashTime = Time.time;
+
+            if (task.progress >= task.required)
+            {
+                task.complete = true;
+                task.completedAt = Time.time;
+                CheckAllTasksComplete();
+            }
+        }
+
+        void CheckAllTasksComplete()
+        {
+            int completed = 0;
+            for (int i = 0; i < m_tasks.Count; i++)
+            {
+                if (m_tasks[i].complete)
+                    completed++;
+            }
+
+            if (m_tasks.Count > 0 && completed == m_tasks.Count)
+            {
+                m_server.EndMatch("All tasks done. Chased win!");
+                m_result = m_server.MatchResult;
             }
         }
 
@@ -207,7 +521,7 @@ namespace Delivery3
 
                 float distance = delta.sqrMagnitude;
 
-                if (heightDifference <= 1.2f &&
+                if (heightDifference <= 1.5f &&
                     distance <= task.radius * task.radius)
                 {
                     insideTask = true;
@@ -333,80 +647,92 @@ namespace Delivery3
 
             m_remaining -= Time.deltaTime;
 
-            bool[] occupied = new bool[m_tasks.Count];
-
-            foreach (LobbyServer.Player player in m_server.Players)
-            {
-                if (player.data.playerRole != "Chased")
-                    continue;
-
-                GameObject go = m_linking.Find(
-                    NetObject.ComputeId(player.name));
-
-                NetPlayer netPlayer =
-                    go != null ? go.GetComponent<NetPlayer>() : null;
-
-                if (netPlayer == null || netPlayer.isDead)
-                    continue;
-
-                int nearest = -1;
-                float nearestDistance = float.PositiveInfinity;
-
-                for (int i = 0; i < m_tasks.Count; i++)
-                {
-                    TaskData task = m_tasks[i];
-
-                    if (task.complete)
-                        continue;
-
-                    Vector3 delta = netPlayer.LogicPosition - task.position;
-
-                    if (Mathf.Abs(delta.y) > 1.2f)
-                        continue;
-
-                    float distance =
-                        delta.x * delta.x + delta.z * delta.z;
-
-                    if (distance <= task.radius * task.radius &&
-                        distance < nearestDistance)
-                    {
-                        nearest = i;
-                        nearestDistance = distance;
-                    }
-                }
-
-                if (nearest >= 0)
-                    occupied[nearest] = true;
-            }
-
-            int completed = 0;
-
             for (int i = 0; i < m_tasks.Count; i++)
             {
                 TaskData task = m_tasks[i];
+                if (task.complete)
+                    continue;
 
-                if (!task.complete && occupied[i])
+                if (task.type == TaskType.TalkToNpc)
                 {
-                    task.progress = Mathf.Min(
-                        task.required,
-                        task.progress + Time.deltaTime);
-
-                    if (task.progress >= task.required)
+                    if (task.targetNpc == null)
                     {
-                        task.complete = true;
-                        task.completedAt = Time.time;
+                        NpcCrowd crowd = FindObjectOfType<NpcCrowd>();
+                        if (crowd != null)
+                        {
+                            List<NetPlayer> aliveNpcs = new List<NetPlayer>();
+                            foreach (NetPlayer candidate in crowd.Players)
+                            {
+                                if (candidate != null && !candidate.isDead && !IsNpcAlreadyAssigned(candidate))
+                                    aliveNpcs.Add(candidate);
+                            }
+
+                            if (aliveNpcs.Count > 0)
+                            {
+                                task.targetNpc = aliveNpcs[Random.Range(0, aliveNpcs.Count)];
+                                task.required = 3.5f;
+                            }
+                        }
+                    }
+
+                    if (task.targetNpc != null && !task.targetNpc.isDead)
+                        task.position = task.targetNpc.LogicPosition;
+                    else if (task.targetNpc != null && task.targetNpc.isDead)
+                        task.type = TaskType.StandZone;
+                }
+
+                if (task.type == TaskType.StandZone)
+                {
+                    bool occupied = false;
+                    foreach (LobbyServer.Player player in m_server.Players)
+                    {
+                        if (player.data.playerRole != "Chased")
+                            continue;
+
+                        GameObject go = m_linking.Find(NetObject.ComputeId(player.name));
+                        NetPlayer np = go != null ? go.GetComponent<NetPlayer>() : null;
+                        if (np == null || np.isDead)
+                            continue;
+
+                        Vector3 delta = np.LogicPosition - task.position;
+                        if (Mathf.Abs(delta.y) <= 1.5f &&
+                            (delta.x * delta.x + delta.z * delta.z) <= task.radius * task.radius)
+                        {
+                            occupied = true;
+                            break;
+                        }
+                    }
+
+                    if (occupied)
+                    {
+                        task.progress = Mathf.Min(task.required, task.progress + Time.deltaTime);
+                        if (task.progress >= task.required)
+                        {
+                            task.complete = true;
+                            task.completedAt = Time.time;
+                        }
                     }
                 }
 
-                if (task.complete)
-                    completed++;
+                if (task.type == TaskType.CarAlarmMash &&
+                    task.progress > 0f &&
+                    Time.time - task.lastMashTime > 0.65f)
+                {
+                    task.progress = Mathf.Max(0f, task.progress - Time.deltaTime * 1.5f);
+                }
             }
 
-            if (m_tasks.Count > 0 && completed == m_tasks.Count)
+            CheckAllTasksComplete();
+        }
+
+        bool IsNpcAlreadyAssigned(NetPlayer npc)
+        {
+            for (int i = 0; i < m_tasks.Count; i++)
             {
-                m_server.EndMatch("All tasks done. Chased win!");
-                m_result = m_server.MatchResult;
+                if (m_tasks[i].targetNpc == npc)
+                    return true;
             }
+            return false;
         }
 
         public override void Write(BinaryWriter writer)
@@ -418,6 +744,7 @@ namespace Delivery3
 
             foreach (TaskData task in m_tasks)
             {
+                writer.Write((byte)task.type);
                 writer.Write(task.position.x);
                 writer.Write(task.position.y);
                 writer.Write(task.position.z);
@@ -459,6 +786,7 @@ namespace Delivery3
             {
                 TaskData task = m_tasks[i];
 
+                task.type = (TaskType)reader.ReadByte();
                 task.position = new Vector3(
                     reader.ReadSingle(),
                     reader.ReadSingle(),
@@ -526,10 +854,14 @@ namespace Delivery3
                     task.circle.SetPosition(i, point * task.radius);
                 }
 
+                Color baseColor = task.type == TaskType.TalkToNpc
+                    ? new Color(0.2f, 0.85f, 1f)
+                    : (task.type == TaskType.KeyCombo ? new Color(0.85f, 0.3f, 1f) : Color.red);
+
                 Color color = task.complete
                     ? Color.green
                     : Color.Lerp(
-                        Color.red,
+                        baseColor,
                         Color.green,
                         Mathf.Clamp01(task.progress / task.required));
 
@@ -613,6 +945,16 @@ namespace Delivery3
             m_shadowTex.SetPixels(new[] { sc, sc, sc, sc });
             m_shadowTex.Apply();
 
+            m_barBgTex = new Texture2D(2, 2);
+            Color bgc = new Color(0.08f, 0.09f, 0.12f, 1f);
+            m_barBgTex.SetPixels(new[] { bgc, bgc, bgc, bgc });
+            m_barBgTex.Apply();
+
+            m_barFillTex = new Texture2D(2, 2);
+            Color fgc = new Color(0.36f, 0.86f, 0.28f, 1f);
+            m_barFillTex.SetPixels(new[] { fgc, fgc, fgc, fgc });
+            m_barFillTex.Apply();
+
             m_boxStyle = new GUIStyle(GUI.skin.box)
             {
                 normal = { background = MakeGradTex(64, 64,
@@ -628,6 +970,32 @@ namespace Delivery3
                 alignment = TextAnchor.MiddleCenter,
                 richText = true,
                 wordWrap = true,
+                normal = { textColor = Color.white }
+            };
+
+            m_promptCardStyle = new GUIStyle(GUI.skin.box)
+            {
+                normal = { background = MakeGradTex(64, 64,
+                    new Color(0.18f, 0.22f, 0.28f, 0.95f),
+                    new Color(0.11f, 0.13f, 0.17f, 0.97f), gold, 3) },
+                padding = new RectOffset(18, 18, 12, 12)
+            };
+
+            m_promptTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 17,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true,
+                normal = { textColor = gold }
+            };
+
+            m_promptSubStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                richText = true,
                 normal = { textColor = Color.white }
             };
 
@@ -695,6 +1063,58 @@ namespace Delivery3
             GUI.Box(boxRect, "", m_boxStyle);
             GUI.Label(boxRect, text, m_textStyle);
 
+            if (string.IsNullOrEmpty(m_result) && m_activeTaskIndex >= 0 && m_activeTaskIndex < m_tasks.Count)
+            {
+                TaskData active = m_tasks[m_activeTaskIndex];
+                if (!active.complete)
+                {
+                    float pw = 420f;
+                    float ph = 104f;
+                    Rect pRect = new Rect((Screen.width - pw) * 0.5f, Screen.height - ph - 34f, pw, ph);
+
+                    GUI.DrawTexture(new Rect(pRect.x + 6f, pRect.y + 8f, pRect.width, pRect.height), m_shadowTex);
+                    GUILayout.BeginArea(pRect, m_promptCardStyle);
+
+                    string title = "";
+                    string subtitle = "";
+
+                    switch (active.type)
+                    {
+                        case TaskType.HoldKey:
+                            title = "GAS PUMP SABOTAGE";
+                            subtitle = "Hold <color=#70FF5C>[E]</color> to fill tank";
+                            break;
+                        case TaskType.CarAlarmMash:
+                            title = "<color=#FF6B35>CAR ALARM TRIGGERED!</color>";
+                            subtitle = "Mash <color=#FFD166>[E]</color> rapidly to cut the siren!";
+                            break;
+                        case TaskType.KeyCombo:
+                            title = "STREETLIGHT HACK";
+                            subtitle = FormatComboPrompt();
+                            break;
+                        case TaskType.TalkToNpc:
+                            title = "<color=#5CE1E6>INFORMANT</color>";
+                            subtitle = "Stay close & hold <color=#70FF5C>[E]</color> to talk";
+                            break;
+                        case TaskType.StandZone:
+                            title = "SIGNAL CAPTURE";
+                            subtitle = "Stay inside the zone until it turns green";
+                            break;
+                    }
+
+                    GUILayout.Label(title, m_promptTitleStyle);
+                    GUILayout.Label(subtitle, m_promptSubStyle);
+                    GUILayout.Space(6);
+
+                    float pct = Mathf.Clamp01(active.progress / Mathf.Max(0.01f, active.required));
+                    Rect barRect = GUILayoutUtility.GetRect(pw - 40f, 16f);
+                    GUI.DrawTexture(barRect, m_barBgTex);
+                    GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width * pct, barRect.height), m_barFillTex);
+
+                    GUILayout.EndArea();
+                }
+            }
+
             if (!string.IsNullOrEmpty(m_result))
             {
                 string role = "Chased";
@@ -737,6 +1157,25 @@ namespace Delivery3
                 GUILayout.Label("<color=#FFD166>Returning to lobby in " + Mathf.CeilToInt(leftSec) + "s...</color>", m_endSubStyle);
                 GUILayout.EndArea();
             }
+        }
+
+        string FormatComboPrompt()
+        {
+            if (m_comboSequence == null || m_comboSequence.Length == 0)
+                return "";
+
+            string result = "Press sequence: ";
+            for (int i = 0; i < m_comboSequence.Length; i++)
+            {
+                string keyName = m_comboSequence[i].ToString();
+                if (i < m_comboStep)
+                    result += "<color=#70FF5C>[" + keyName + "]</color> ";
+                else if (i == m_comboStep)
+                    result += "<color=#FFD166><b>[" + keyName + "]</b></color> ";
+                else
+                    result += "[" + keyName + "] ";
+            }
+            return result;
         }
 
         void OnDestroy()

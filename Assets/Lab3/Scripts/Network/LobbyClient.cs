@@ -71,6 +71,11 @@ namespace Delivery3
                 SendText("CHAT:" + line);
         }
 
+        public void SendTaskAction(int taskIndex, float amount)
+        {
+            SendText("TASK:" + taskIndex + "," + amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         public void UpdateData(PlayerDTO2 data)
         {
             data.playerName = userName;
