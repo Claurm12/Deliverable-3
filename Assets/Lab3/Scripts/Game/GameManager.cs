@@ -217,19 +217,23 @@ namespace Delivery3
         }
 
         public void SpawnAndSendBullet(
-            LobbySession session,
-            LobbyClient client,
-            int objectId,
-            Vector3 pos,
-            Vector3 dir)
+             LobbySession session,
+             LobbyClient client,
+             int objectId,
+             Vector3 pos,
+             Vector3 dir)
         {
             ReplicationManagerClient replClient = GetReplicationClient(client);
             float shownTick = replClient != null ? replClient.ShownTick : -1f;
 
             if (session.IsHost)
+            {
                 session.Server.ShootFromHost(objectId, pos, dir, shownTick);
+            }
             else
+            {
                 client.SendCustomBytes(Messages.Shoot(objectId, pos, dir, shownTick));
+            }
         }
     }
 }

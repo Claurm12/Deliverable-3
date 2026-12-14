@@ -8,7 +8,7 @@ namespace Delivery3
 {
     public class UDPLobbyServer : LobbyServer
     {
-        public float timeoutSeconds = 5f;
+        public float timeoutSeconds = 10f;
 
         const int MaxPacketSize = 64 * 1024;
 

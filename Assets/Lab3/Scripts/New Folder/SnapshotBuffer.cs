@@ -31,7 +31,7 @@ namespace Delivery3
                 m_states.RemoveAt(0);
         }
 
-        public bool TrySample(float tick, out Vector3 pos, out float yaw)
+        public bool TrySample(float tick, out Vector3 pos, out float yaw, bool allowExtrapolation = true)
         {
             if (m_states.Count == 0)
             {
@@ -64,8 +64,7 @@ namespace Delivery3
 
             var last = m_states[m_states.Count - 1];
 
-            // Extrapolación corta acotada cuando se pierden paquetes consecutivos
-            if (m_states.Count >= 2)
+            if (allowExtrapolation && m_states.Count >= 2)
             {
                 var prev = m_states[m_states.Count - 2];
                 float span = last.tick - prev.tick;
@@ -87,7 +86,7 @@ namespace Delivery3
 
         public Vector3 At(float tick)
         {
-            TrySample(tick, out Vector3 pos, out _);
+            TrySample(tick, out Vector3 pos, out _, allowExtrapolation: false);
             return pos;
         }
     }

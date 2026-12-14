@@ -6,7 +6,7 @@ namespace Delivery3
 {
     public class NpcCrowd : MonoBehaviour
     {
-        [Min(1)] public int count = 25;
+        [Min(1)] public int count = 20;
         [Min(1f)] public float spawnRadius = 35f;
         [Min(1f)] public float wanderRadius = 10f;
         [Min(0.1f)] public float speed = 6f;

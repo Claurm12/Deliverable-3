@@ -211,7 +211,9 @@ namespace Delivery3
                 m_tickTimer += Time.deltaTime;
                 if (m_tickTimer >= ServerTickRate)
                 {
-                    m_tickTimer = 0f;
+                    m_tickTimer -= ServerTickRate;
+                    if (m_tickTimer >= ServerTickRate)
+                        m_tickTimer = 0f;
                     ServerTick();
                 }
             }
@@ -304,12 +306,16 @@ namespace Delivery3
                 case "TASK":
                     if (player == null || !Started || MatchEnded || m_taskMatch == null) break;
                     string[] tParts = content.Split(',');
-                    if (tParts.Length == 2 &&
+                    if (tParts.Length >= 2 &&
                         int.TryParse(tParts[0], out int taskIdx) &&
                         float.TryParse(tParts[1], System.Globalization.NumberStyles.Float,
                             System.Globalization.CultureInfo.InvariantCulture, out float amount))
                     {
-                        m_taskMatch.OnPlayerTaskAction(player.name, taskIdx, amount);
+                        int actionId = -1;
+                        if (tParts.Length >= 3)
+                            int.TryParse(tParts[2], out actionId);
+
+                        m_taskMatch.OnPlayerTaskAction(player.name, taskIdx, amount, actionId);
                     }
                     break;
             }

@@ -33,6 +33,7 @@ namespace Delivery3
         }
 
         readonly List<TaskData> m_tasks = new List<TaskData>();
+        readonly Dictionary<string, int> m_lastPlayerTaskActionId = new Dictionary<string, int>();
 
         LobbyServer m_server;
         LinkingContext m_linking;
@@ -91,6 +92,7 @@ namespace Delivery3
             m_server = server;
             m_linking = linking;
             m_remaining = MatchSeconds;
+            m_lastPlayerTaskActionId.Clear();
 
             int chased = 0;
 
@@ -401,7 +403,7 @@ namespace Delivery3
                 case TaskType.CarAlarmMash:
                     if (kb.eKey.wasPressedThisFrame)
                     {
-                        client.SendTaskAction(m_activeTaskIndex, 1f);
+                        client.SendTaskAction(m_activeTaskIndex, 1f, reliable: true);
                     }
                     break;
 
@@ -412,12 +414,12 @@ namespace Delivery3
                         if (WasComboKeyPressedThisFrame(kb, expected))
                         {
                             m_comboStep++;
-                            client.SendTaskAction(m_activeTaskIndex, 1f);
+                            client.SendTaskAction(m_activeTaskIndex, 1f, reliable: true);
                         }
                         else if (AnyOtherComboKeyPressedThisFrame(kb, expected))
                         {
                             m_comboStep = 0;
-                            client.SendTaskAction(m_activeTaskIndex, -999f);
+                            client.SendTaskAction(m_activeTaskIndex, -999f, reliable: true);
                         }
                     }
                     break;
@@ -459,10 +461,18 @@ namespace Delivery3
             return false;
         }
 
-        public void OnPlayerTaskAction(string playerName, int taskIndex, float amount)
+        public void OnPlayerTaskAction(string playerName, int taskIndex, float amount, int actionId = -1)
         {
             if (m_server == null || !m_ready || m_server.MatchEnded)
                 return;
+
+            if (actionId >= 0)
+            {
+                if (m_lastPlayerTaskActionId.TryGetValue(playerName, out int lastId) && actionId <= lastId)
+                    return;
+
+                m_lastPlayerTaskActionId[playerName] = actionId;
+            }
 
             if (taskIndex < 0 || taskIndex >= m_tasks.Count)
                 return;

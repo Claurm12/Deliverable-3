@@ -11,7 +11,9 @@ namespace Delivery3
         public string serverIp = "127.0.0.1";
         public int port = 9050;
         public PlayerDTO2 myData;
-        public float pingSeconds = 1f;
+        public float pingSeconds = 0.5f;
+
+        int m_nextTaskActionId = 1;
 
         public string userName
         {
@@ -71,9 +73,17 @@ namespace Delivery3
                 SendText("CHAT:" + line);
         }
 
-        public void SendTaskAction(int taskIndex, float amount)
+
+        public void SendTaskAction(int taskIndex, float amount, bool reliable = false)
         {
-            SendText("TASK:" + taskIndex + "," + amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            int actionId = m_nextTaskActionId++;
+            string payload = "TASK:" + taskIndex + "," +
+                amount.ToString(System.Globalization.CultureInfo.InvariantCulture) + "," +
+                actionId;
+
+            int copies = reliable ? 3 : 1;
+            for (int i = 0; i < copies; i++)
+                SendText(payload);
         }
 
         public void UpdateData(PlayerDTO2 data)

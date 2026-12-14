@@ -8,7 +8,7 @@ namespace Delivery3
 {
     public class UDPLobbyClient : LobbyClient
     {
-        public float timeoutSeconds = 5f;
+        public float timeoutSeconds = 10f;
 
         const int MaxPacketSize = 64 * 1024;
 
@@ -44,7 +44,6 @@ namespace Delivery3
             m_simulator.ResetStats();
             m_simulator.ClearQueue();
 
-            // The first SendTo gives the socket its local port. Only then can ReceiveFrom run.
             SendRaw(JoinMessage());
             m_thread = new Thread(ReceiveLoop) { IsBackground = true };
             m_thread.Start();

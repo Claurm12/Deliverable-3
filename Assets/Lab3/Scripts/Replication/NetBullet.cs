@@ -7,10 +7,12 @@ namespace Delivery3
     {
         public const byte TypeId = 200;
 
-        public const float Speed = 20f;
+        public const float Speed = 10f;
         public const float Lifetime = 0.6f;
         public const float Cooldown = 2.0f;
         public const int MaxAlivePerPlayer = 3;
+
+        public override bool InterpolateTransform => false;
 
         const float Size = 0.18f;
         const string MaterialResource = "NetBulletMaterial";
@@ -25,6 +27,7 @@ namespace Delivery3
 
         float m_lastServerUpdate;
         bool m_hasServerPos;
+        Vector3 m_targetPos;
         TrailRenderer[] m_trails;
 
         static Material BulletMaterial()
@@ -127,6 +130,15 @@ namespace Delivery3
             if (replicaLinking == null)
                 return;
 
+            if (m_hasServerPos)
+            {
+                Vector3 predictedStep = transform.forward * (Speed * Time.deltaTime);
+                transform.position += predictedStep;
+                m_targetPos += predictedStep;
+
+                transform.position = Vector3.Lerp(transform.position, m_targetPos, 15f * Time.deltaTime);
+            }
+
             if (Time.time - m_lastServerUpdate > Lifetime + 2f)
             {
                 replicaLinking.Unregister(id);
@@ -143,23 +155,18 @@ namespace Delivery3
                 return;
 
             m_lastServerUpdate = Time.time;
+            AuthoritativePosition = serverPos;
+            AuthoritativeYaw = rotY;
+            HasAuthoritativeState = true;
+
+            transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+            m_targetPos = serverPos;
 
             if (!m_hasServerPos)
             {
                 m_hasServerPos = true;
                 transform.position = serverPos;
-                transform.rotation = Quaternion.Euler(0f, rotY, 0f);
                 SetTrailsEmitting(true);
-            }
-
-            if (m_useInterpolation)
-            {
-                RecordSnapshot(ReplicationManagerClient.CurrentPacketTick, serverPos, rotY);
-            }
-            else
-            {
-                transform.position = serverPos;
-                transform.rotation = Quaternion.Euler(0f, rotY, 0f);
             }
         }
     }

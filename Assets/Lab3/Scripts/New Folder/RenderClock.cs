@@ -4,7 +4,7 @@ namespace Delivery3
 {
     public class RenderClock
     {
-        public const float DelayTicks = 3.5f;
+        public const float DelayTicks = 4.5f;
 
         public float renderTick;
         public int newestTick;
@@ -34,7 +34,6 @@ namespace Delivery3
             }
             else
             {
-                // Ajuste suave de velocidad (+/- 15%) para absorber jitter sin saltos bruscos
                 float rateAdjustment = Math.Max(-0.15f, Math.Min(0.15f, drift * 0.1f));
                 renderTick += dtTicks * (1f + rateAdjustment);
             }
