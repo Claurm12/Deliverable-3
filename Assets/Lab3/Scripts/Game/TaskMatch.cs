@@ -41,6 +41,11 @@ namespace Delivery3
         float m_resultShownAt = -1f;
         bool m_returningToLobby;
 
+        GameObject m_taskArrow;
+        Mesh m_arrowMesh;
+        Material m_arrowMaterial;
+        bool m_arrowShaderMissing;
+
         private GUIStyle m_boxStyle;
         private GUIStyle m_textStyle;
         private GUIStyle m_winCardStyle;
@@ -130,6 +135,7 @@ namespace Delivery3
         void Update()
         {
             UpdateCircles();
+            UpdateTaskArrow();
 
             if (!string.IsNullOrEmpty(m_result) && m_resultShownAt < 0f)
                 m_resultShownAt = Time.time;
@@ -139,6 +145,163 @@ namespace Delivery3
                 m_returningToLobby = true;
                 SceneManager.LoadScene(LobbySession.RoomScene);
             }
+        }
+
+        void UpdateTaskArrow()
+        {
+            if (!m_ready || !string.IsNullOrEmpty(m_result) ||
+                LobbyGUI.NeedsSession())
+            {
+                HideTaskArrow();
+                return;
+            }
+
+            LobbyClient client = LobbySession.Instance.Client;
+
+            if (client == null ||
+                !client.Teams.TryGetValue(client.userName, out PlayerDTO2 player) ||
+                player.playerRole != "Chased")
+            {
+                HideTaskArrow();
+                return;
+            }
+
+            LinkingContext linking = client.GetComponent<LinkingContext>();
+
+            if (linking == null)
+                linking = FindObjectOfType<LinkingContext>();
+
+            GameObject localPlayer = linking != null
+                ? linking.Find(NetObject.ComputeId(client.userName))
+                : null;
+
+            NetPlayer netPlayer = localPlayer != null
+                ? localPlayer.GetComponent<NetPlayer>()
+                : null;
+
+            if (netPlayer == null || netPlayer.isDead)
+            {
+                HideTaskArrow();
+                return;
+            }
+
+            Vector3 playerPosition = localPlayer.transform.position;
+            Vector3 direction = Vector3.zero;
+            float nearestDistance = float.PositiveInfinity;
+            bool insideTask = false;
+
+            foreach (TaskData task in m_tasks)
+            {
+                if (task.complete)
+                    continue;
+
+                Vector3 delta = task.position - playerPosition;
+                float heightDifference = Mathf.Abs(delta.y);
+                delta.y = 0f;
+
+                float distance = delta.sqrMagnitude;
+
+                if (heightDifference <= 1.2f &&
+                    distance <= task.radius * task.radius)
+                {
+                    insideTask = true;
+                    break;
+                }
+
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    direction = delta;
+                }
+            }
+
+            if (insideTask || nearestDistance == float.PositiveInfinity ||
+                direction.sqrMagnitude < 0.0001f)
+            {
+                HideTaskArrow();
+                return;
+            }
+
+            if (m_taskArrow == null)
+                CreateTaskArrow();
+
+            if (m_taskArrow == null)
+                return;
+
+            m_taskArrow.SetActive(true);
+            m_taskArrow.transform.position = playerPosition + Vector3.up * 2.5f;
+            m_taskArrow.transform.rotation = Quaternion.LookRotation(direction);
+        }
+
+        void HideTaskArrow()
+        {
+            if (m_taskArrow != null)
+                m_taskArrow.SetActive(false);
+        }
+
+        void CreateTaskArrow()
+        {
+            if (m_arrowShaderMissing)
+                return;
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+            if (shader == null)
+                shader = Shader.Find("Sprites/Default");
+
+            if (shader == null)
+            {
+                Debug.LogError("[TASKS] Can't find a shader for the arrow!");
+                m_arrowShaderMissing = true;
+                return;
+            }
+
+            m_taskArrow = new GameObject("Local task arrow");
+            m_taskArrow.transform.SetParent(transform, false);
+
+            m_arrowMesh = new Mesh();
+
+            m_arrowMesh.vertices = new Vector3[]
+            {
+                new Vector3(-0.15f, 0f, -0.55f),
+                new Vector3(0.15f, 0f, -0.55f),
+                new Vector3(0.15f, 0f, 0f),
+                new Vector3(0.42f, 0f, 0f),
+                new Vector3(0f, 0f, 0.7f),
+                new Vector3(-0.42f, 0f, 0f),
+                new Vector3(-0.15f, 0f, 0f)
+            };
+
+            m_arrowMesh.triangles = new int[]
+            {
+                0, 2, 1, 0, 6, 2,
+                5, 4, 3
+            };
+
+            m_arrowMesh.RecalculateNormals();
+            m_arrowMesh.RecalculateBounds();
+
+            MeshFilter filter = m_taskArrow.AddComponent<MeshFilter>();
+            filter.sharedMesh = m_arrowMesh;
+
+            MeshRenderer arrowRenderer = m_taskArrow.AddComponent<MeshRenderer>();
+
+            arrowRenderer.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            arrowRenderer.receiveShadows = false;
+
+            m_arrowMaterial = new Material(shader);
+
+            Color color = new Color(1f, 0.82f, 0.1f, 1f);
+
+            if (m_arrowMaterial.HasProperty("_BaseColor"))
+                m_arrowMaterial.SetColor("_BaseColor", color);
+
+            if (m_arrowMaterial.HasProperty("_Color"))
+                m_arrowMaterial.SetColor("_Color", color);
+
+            arrowRenderer.sharedMaterial = m_arrowMaterial;
         }
 
         public void ServerUpdate()
@@ -239,6 +402,7 @@ namespace Delivery3
                 m_result = m_server.MatchResult;
             }
         }
+
         public override void Write(BinaryWriter writer)
         {
             writer.Write(m_ready);
@@ -412,16 +576,19 @@ namespace Delivery3
         {
             Texture2D tex = new Texture2D(w, h);
             Color[] pixels = new Color[w * h];
+
             for (int y = 0; y < h; y++)
             {
                 float t = (float)y / (h - 1);
                 Color rowColor = Color.Lerp(bottom, top, t);
+
                 for (int x = 0; x < w; x++)
                 {
                     bool isBorder = x < borderSize || x >= w - borderSize || y < borderSize || y >= h - borderSize;
                     pixels[y * w + x] = isBorder ? border : rowColor;
                 }
             }
+
             tex.SetPixels(pixels);
             tex.Apply();
             return tex;
@@ -526,6 +693,7 @@ namespace Delivery3
             {
                 string role = "Chased";
                 LobbyClient client = LobbySession.Instance.Client;
+
                 if (client != null && !string.IsNullOrEmpty(client.userName) &&
                     client.Teams.TryGetValue(client.userName, out PlayerDTO2 dto) &&
                     !string.IsNullOrEmpty(dto.playerRole))
@@ -567,6 +735,12 @@ namespace Delivery3
 
         void OnDestroy()
         {
+            if (m_arrowMesh != null)
+                Destroy(m_arrowMesh);
+
+            if (m_arrowMaterial != null)
+                Destroy(m_arrowMaterial);
+
             foreach (TaskData task in m_tasks)
             {
                 if (task.circle != null &&
