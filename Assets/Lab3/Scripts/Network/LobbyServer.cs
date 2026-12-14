@@ -700,8 +700,9 @@ namespace Delivery3
         {
             float minDistFromHunter = Mathf.Min(18f, mapRadius * 0.6f);
             const float MinDistBetweenPlayers = 3f;
+            const float ClearanceRadius = 0.85f;
 
-            for (int attempt = 0; attempt < 40; attempt++)
+            for (int attempt = 0; attempt < 60; attempt++)
             {
                 Vector2 offset = UnityEngine.Random.insideUnitCircle * mapRadius;
                 Vector3 candidate = new Vector3(
@@ -709,33 +710,58 @@ namespace Delivery3
                     0f,
                     mapCenter.z + offset.y);
 
-                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3f, NavMesh.AllAreas))
-                {
-                    Vector3 flatHit = new Vector3(hit.position.x, 0f, hit.position.z);
-                    Vector3 flatHunter = new Vector3(hunterPos.x, 0f, hunterPos.z);
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+                    continue;
 
-                    if (Vector3.Distance(flatHit, flatHunter) < minDistFromHunter)
+                Vector3 flatHit = new Vector3(hit.position.x, 0f, hit.position.z);
+                Vector3 flatHunter = new Vector3(hunterPos.x, 0f, hunterPos.z);
+
+                if (Vector3.Distance(flatHit, flatHunter) < minDistFromHunter)
+                    continue;
+
+                bool tooClose = false;
+                for (int j = 0; j < usedSpawns.Count; j++)
+                {
+                    Vector3 other = new Vector3(usedSpawns[j].x, 0f, usedSpawns[j].z);
+                    if (Vector3.Distance(flatHit, other) < MinDistBetweenPlayers)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                }
+                if (tooClose)
+                    continue;
+
+                Vector3 checkCenter = hit.position + Vector3.up * 1.0f;
+                Collider[] overlaps = Physics.OverlapSphere(
+                    checkCenter,
+                    ClearanceRadius,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                bool blockedByBuilding = false;
+                for (int c = 0; c < overlaps.Length; c++)
+                {
+                    Collider col = overlaps[c];
+                    if (col == null)
                         continue;
 
-                    bool tooClose = false;
-                    for (int j = 0; j < usedSpawns.Count; j++)
-                    {
-                        Vector3 other = new Vector3(usedSpawns[j].x, 0f, usedSpawns[j].z);
-                        if (Vector3.Distance(flatHit, other) < MinDistBetweenPlayers)
-                        {
-                            tooClose = true;
-                            break;
-                        }
-                    }
+                    if (col.bounds.size.y < 0.3f && col.bounds.max.y <= hit.position.y + 0.1f)
+                        continue;
 
-                    if (!tooClose)
-                        return new Vector3(hit.position.x, Movement.GroundY, hit.position.z);
+                    blockedByBuilding = true;
+                    break;
                 }
+
+                if (!blockedByBuilding)
+                    return new Vector3(hit.position.x, Movement.GroundY, hit.position.z);
             }
+
+            if (NavMesh.SamplePosition(mapCenter, out NavMeshHit centerHit, 5f, NavMesh.AllAreas))
+                return new Vector3(centerHit.position.x, Movement.GroundY, centerHit.position.z);
 
             return new Vector3(mapCenter.x, Movement.GroundY, mapCenter.z);
         }
-
         public void SetupTasks(TaskMatch tasks)
         {
             if (!Started || m_taskMatch != null || tasks == null)
