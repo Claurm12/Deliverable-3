@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Delivery3
 {
@@ -631,15 +632,108 @@ namespace Delivery3
             m_npcCrowd = crowd;
             crowd.Spawn(this, m_linkingContext, networkPrefabs, m_replicationServer);
 
-            int tick = m_replicationServer != null ? m_replicationServer.CurrentSequence : 0;
+            Vector3 hunterPos = Vector3.zero;
+            List<Vector3> usedSpawns = new List<Vector3>();
+
+            foreach (Player p in m_players)
+            {
+                if (p.data.playerRole == "Hunter")
+                {
+                    GameObject hGo = m_linkingContext.Find(NetObject.ComputeId(p.name));
+                    if (hGo != null)
+                    {
+                        hunterPos = hGo.transform.position;
+                        usedSpawns.Add(hunterPos);
+                    }
+                    break;
+                }
+            }
+
+            foreach (Player p in m_players)
+            {
+                if (p.data.playerRole != "Chased")
+                    continue;
+
+                int netId = NetObject.ComputeId(p.name);
+                GameObject go = m_linkingContext.Find(netId);
+                if (go == null)
+                    continue;
+
+                Vector3 randomPos = GetRandomChasedSpawnOnMap(
+                    crowd.transform.position,
+                    crowd.spawnRadius,
+                    hunterPos,
+                    usedSpawns);
+                usedSpawns.Add(randomPos);
+
+                float randomYaw = UnityEngine.Random.Range(0f, 360f);
+                go.transform.position = randomPos;
+                go.transform.rotation = Quaternion.Euler(0f, randomYaw, 0f);
+
+                NetObject netObj = go.GetComponent<NetObject>();
+                if (netObj != null)
+                {
+                    netObj.AuthoritativePosition = randomPos;
+                    netObj.AuthoritativeYaw = randomYaw;
+                    netObj.HasAuthoritativeState = true;
+                }
+
+                int tick = m_replicationServer != null ? m_replicationServer.CurrentSequence : 0;
+                RecordPositionHistory(netId, tick, randomPos, randomYaw);
+
+                if (m_replicationServer != null)
+                    m_replicationServer.MarkUpdate(netId);
+            }
+
+            int npcTick = m_replicationServer != null ? m_replicationServer.CurrentSequence : 0;
             foreach (NetPlayer npc in crowd.Players)
             {
                 if (npc != null)
                 {
                     HideServerVisuals(npc.gameObject);
-                    RecordPositionHistory(npc.id, tick, npc.LogicPosition, npc.AuthoritativeYaw);
+                    RecordPositionHistory(npc.id, npcTick, npc.LogicPosition, npc.AuthoritativeYaw);
                 }
             }
+        }
+
+        Vector3 GetRandomChasedSpawnOnMap(Vector3 mapCenter, float mapRadius, Vector3 hunterPos, List<Vector3> usedSpawns)
+        {
+            float minDistFromHunter = Mathf.Min(18f, mapRadius * 0.6f);
+            const float MinDistBetweenPlayers = 3f;
+
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                Vector2 offset = UnityEngine.Random.insideUnitCircle * mapRadius;
+                Vector3 candidate = new Vector3(
+                    mapCenter.x + offset.x,
+                    0f,
+                    mapCenter.z + offset.y);
+
+                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                {
+                    Vector3 flatHit = new Vector3(hit.position.x, 0f, hit.position.z);
+                    Vector3 flatHunter = new Vector3(hunterPos.x, 0f, hunterPos.z);
+
+                    if (Vector3.Distance(flatHit, flatHunter) < minDistFromHunter)
+                        continue;
+
+                    bool tooClose = false;
+                    for (int j = 0; j < usedSpawns.Count; j++)
+                    {
+                        Vector3 other = new Vector3(usedSpawns[j].x, 0f, usedSpawns[j].z);
+                        if (Vector3.Distance(flatHit, other) < MinDistBetweenPlayers)
+                        {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+
+                    if (!tooClose)
+                        return new Vector3(hit.position.x, Movement.GroundY, hit.position.z);
+                }
+            }
+
+            return new Vector3(mapCenter.x, Movement.GroundY, mapCenter.z);
         }
 
         public void SetupTasks(TaskMatch tasks)
