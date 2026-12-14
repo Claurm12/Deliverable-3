@@ -317,7 +317,7 @@ namespace Delivery3
 
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("100/30/10%", m_sendBtnStyle, GUILayout.Height(28)))
-                    NetworkSimulator.SetPresetAll(50f, 15f, 5f);
+                    NetworkSimulator.SetPresetAll(100f, 30f, 10f);
                 GUILayout.Space(6);
                 if (GUILayout.Button("Off (0)", m_leaveBtnStyle, GUILayout.Width(76), GUILayout.Height(28)))
                     NetworkSimulator.SetPresetAll(0f, 0f, 0f);

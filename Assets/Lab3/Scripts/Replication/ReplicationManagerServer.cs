@@ -14,6 +14,7 @@ namespace Delivery3
             new Dictionary<int, (ReplicationAction, float)>();
         int m_sequence;
 
+        public int CurrentSequence => m_sequence;
         public Func<float> clock = () => Time.time;
 
         public ReplicationManagerServer(LinkingContext linking)

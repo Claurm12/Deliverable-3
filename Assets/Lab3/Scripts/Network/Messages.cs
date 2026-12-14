@@ -68,9 +68,9 @@ namespace Delivery3
             return message;
         }
 
-        public static byte[] Shoot(int objectId, Vector3 pos, Vector3 dir)
+        public static byte[] Shoot(int objectId, Vector3 pos, Vector3 dir, float tick = -1f)
         {
-            byte[] body = Serializer.SerializeShoot(objectId, pos, dir);
+            byte[] body = Serializer.SerializeShoot(objectId, pos, dir, tick);
             byte[] message = new byte[1 + body.Length];
             message[0] = (byte)MsgType.Shoot;
             body.CopyTo(message, 1);
@@ -115,7 +115,8 @@ namespace Delivery3
             int ignoredInput;
             PlayerInput ignoredPlayerInput;
             PlayerInput[] ignoredPlayerInputs;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out ignoredPlayerInputs);
+            float ignoredShotTick;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out ignoredPlayerInputs, out ignoredShotTick);
         }
 
         public static MsgType Read(
@@ -130,7 +131,8 @@ namespace Delivery3
         {
             PlayerInput ignoredPlayerInput;
             PlayerInput[] ignoredPlayerInputs;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out inputNumber, out ignoredPlayerInput, out ignoredPlayerInputs);
+            float ignoredShotTick;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out inputNumber, out ignoredPlayerInput, out ignoredPlayerInputs, out ignoredShotTick);
         }
 
         public static MsgType Read(
@@ -145,7 +147,8 @@ namespace Delivery3
         {
             int ignoredInput;
             PlayerInput[] ignoredPlayerInputs;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out input, out ignoredPlayerInputs);
+            float ignoredShotTick;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out input, out ignoredPlayerInputs, out ignoredShotTick);
         }
 
         public static MsgType Read(
@@ -160,7 +163,24 @@ namespace Delivery3
         {
             int ignoredInput;
             PlayerInput ignoredPlayerInput;
-            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out inputs);
+            float ignoredShotTick;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out inputs, out ignoredShotTick);
+        }
+
+        public static MsgType Read(
+            byte[] data,
+            out string text,
+            out PlayerDTO2 player,
+            out int objectId,
+            out Vector3 pos,
+            out float rotY,
+            out Vector3 dir,
+            out PlayerInput[] inputs,
+            out float shotTick)
+        {
+            int ignoredInput;
+            PlayerInput ignoredPlayerInput;
+            return Read(data, out text, out player, out objectId, out pos, out rotY, out dir, out ignoredInput, out ignoredPlayerInput, out inputs, out shotTick);
         }
 
         public static MsgType Read(
@@ -173,7 +193,8 @@ namespace Delivery3
             out Vector3 dir,
             out int inputNumber,
             out PlayerInput input,
-            out PlayerInput[] inputs)
+            out PlayerInput[] inputs,
+            out float shotTick)
         {
             text = null;
             player = new PlayerDTO2();
@@ -184,6 +205,7 @@ namespace Delivery3
             inputNumber = -1;
             input = default;
             inputs = null;
+            shotTick = -1f;
 
             if (data == null || data.Length < 1) throw new InvalidDataException("empty message");
 
@@ -220,7 +242,7 @@ namespace Delivery3
                 case MsgType.Shoot:
                     byte[] bodyShoot = new byte[data.Length - 1];
                     Array.Copy(data, 1, bodyShoot, 0, bodyShoot.Length);
-                    Serializer.DeserializeShoot(bodyShoot, out objectId, out pos, out dir);
+                    Serializer.DeserializeShoot(bodyShoot, out objectId, out pos, out dir, out shotTick);
                     break;
 
                 case MsgType.Input:

@@ -114,42 +114,37 @@ public static class Serializer
     {
         BinaryReader reader = new BinaryReader(new MemoryStream(data));
         objectId = reader.ReadInt32();
-        float x = reader.ReadSingle();
-        float y = reader.ReadSingle();
-        float z = reader.ReadSingle();
+        pos = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         rotY = reader.ReadSingle();
         inputNumber = reader.ReadInt32();
-        pos = new Vector3(x, y, z);
     }
 
-    public static byte[] SerializeShoot(int objectId, Vector3 pos, Vector3 dir)
+    public static byte[] SerializeShoot(int objectId, Vector3 pos, Vector3 dir, float tick = -1f)
     {
         MemoryStream stream = new MemoryStream();
         BinaryWriter writer = new BinaryWriter(stream);
 
         writer.Write(objectId);
-        writer.Write(pos.x);
-        writer.Write(pos.y);
-        writer.Write(pos.z);
-        writer.Write(dir.x);
-        writer.Write(dir.y);
-        writer.Write(dir.z);
+        writer.Write(pos.x); writer.Write(pos.y); writer.Write(pos.z);
+        writer.Write(dir.x); writer.Write(dir.y); writer.Write(dir.z);
+        writer.Write(tick);
 
         return stream.ToArray();
     }
 
-    public static void DeserializeShoot(byte[] data, out int objectId, out Vector3 pos, out Vector3 dir)
+    public static void DeserializeShoot(byte[] data, out int objectId, out Vector3 pos, out Vector3 dir, out float tick)
     {
         BinaryReader reader = new BinaryReader(new MemoryStream(data));
         objectId = reader.ReadInt32();
-        float px = reader.ReadSingle();
-        float py = reader.ReadSingle();
-        float pz = reader.ReadSingle();
-        float dx = reader.ReadSingle();
-        float dy = reader.ReadSingle();
-        float dz = reader.ReadSingle();
-        pos = new Vector3(px, py, pz);
-        dir = new Vector3(dx, dy, dz);
+        pos = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        dir = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        tick = reader.BaseStream.Position + 4 <= reader.BaseStream.Length ? reader.ReadSingle() : -1f;
+    }
+
+    public static void DeserializeShoot(byte[] data, out int objectId, out Vector3 pos, out Vector3 dir)
+    {
+        float ignored;
+        DeserializeShoot(data, out objectId, out pos, out dir, out ignored);
     }
 
     public static byte[] SerializeInput(int objectId, int inputNumber, float x, float z, float yaw, bool jump)
