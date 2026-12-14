@@ -88,11 +88,13 @@ namespace Delivery3
                 }
 
                 int type = types[Random.Range(0, types.Count)];
+                Vector3 spawnPos = position + Vector3.up * modelHeightOffset;
+                float spawnYaw = Random.Range(0f, 360f);
 
                 GameObject go = Instantiate(
                     prefabs[type],
-                    position + Vector3.up * modelHeightOffset,
-                    Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                    spawnPos,
+                    Quaternion.Euler(0f, spawnYaw, 0f));
 
                 go.name = "NPC";
 
@@ -117,6 +119,9 @@ namespace Delivery3
                 player.id = linking.Register(go);
                 player.playerRole = "Chased";
                 player.isMoving = false;
+                player.AuthoritativePosition = spawnPos;
+                player.AuthoritativeYaw = spawnYaw;
+                player.HasAuthoritativeState = true;
                 player.ApplyAnimationState();
 
                 m_npcs.Add(new Npc
@@ -182,9 +187,14 @@ namespace Delivery3
                         npc.jumping = false;
                         npc.player.isMoving = false;
 
-                        npc.player.transform.position =
+                        Vector3 frozenPos =
                             npc.groundPosition +
                             Vector3.up * modelHeightOffset;
+
+                        npc.player.transform.position = frozenPos;
+                        npc.player.AuthoritativePosition = frozenPos;
+                        npc.player.AuthoritativeYaw = npc.player.transform.eulerAngles.y;
+                        npc.player.HasAuthoritativeState = true;
 
                         npc.player.ApplyAnimationState();
                     }
@@ -203,9 +213,15 @@ namespace Delivery3
                 UpdateWalking(npc);
                 UpdateJump(npc);
 
-                npc.player.transform.position =
+                Vector3 finalPos =
                     npc.groundPosition +
                     Vector3.up * (modelHeightOffset + npc.jumpHeight);
+                float finalYaw = npc.player.transform.eulerAngles.y;
+
+                npc.player.transform.position = finalPos;
+                npc.player.AuthoritativePosition = finalPos;
+                npc.player.AuthoritativeYaw = finalYaw;
+                npc.player.HasAuthoritativeState = true;
             }
         }
 

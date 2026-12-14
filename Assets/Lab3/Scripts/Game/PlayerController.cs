@@ -38,8 +38,12 @@ namespace Delivery3
             Vector3 worldDir = Quaternion.Euler(0f, input.yaw, 0f) * moveDir;
             state.position += worldDir * (Speed * Tick);
 
-            if (input.jump && state.position.y <= GroundY + 0.01f)
+            // Solo saltar si está apoyado en el suelo y sin velocidad vertical activa
+            if (input.jump && state.position.y <= GroundY + 0.001f && Mathf.Approximately(state.verticalVelocity, 0f))
+            {
+                state.position.y = GroundY;
                 state.verticalVelocity = JumpForce;
+            }
 
             if (state.position.y > GroundY || state.verticalVelocity != 0f)
             {
@@ -85,14 +89,16 @@ namespace Delivery3
         private bool m_hasInitializedPos;
 
         private const int MaxStepsPerFrame = 3;
-        private const int MaxRedundantInputs = 15;
-        private const float DeadzoneSq = 0.35f;
+        private const int MaxRedundantInputs = 20;
+        private const float DeadzoneSq = 0.5f;
+        private const float VerticalHardSyncThreshold = 1.35f;
         private const float SnapThresholdSq = 9.0f;
-        private const float ErrorDecaySpeed = 10f;
+        private const float ErrorDecaySpeed = 14f;
 
         private int m_nextInput;
         private int m_lastReconciledInput = -1;
         private readonly List<PlayerInput> m_pending = new List<PlayerInput>();
+        private readonly Dictionary<int, float> m_predictedVelY = new Dictionary<int, float>();
 
         void Awake()
         {
@@ -161,7 +167,11 @@ namespace Delivery3
 
             m_pending.Add(input);
             if (m_pending.Count > 60)
+            {
+                int oldest = m_pending[0].number;
+                m_predictedVelY.Remove(oldest);
                 m_pending.RemoveAt(0);
+            }
 
             m_prevLogicPos = m_logicPos;
 
@@ -176,6 +186,7 @@ namespace Delivery3
             m_logicPos = next.position;
             m_logicYaw = next.yaw;
             m_verticalVelocity = next.verticalVelocity;
+            m_predictedVelY[input.number] = m_verticalVelocity;
 
             bool moving = new Vector2(x, z).sqrMagnitude > 0.01f;
             if (m_netPlayer != null && m_netPlayer.isMoving != moving)
@@ -186,7 +197,8 @@ namespace Delivery3
 
             return input;
         }
-        public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput, float serverVerticalVelocity = 0f)
+
+        public void Reconcile(Vector3 serverPosition, float serverYaw, int lastInput)
         {
             if (!m_hasInitializedPos)
             {
@@ -203,7 +215,7 @@ namespace Delivery3
                     m_logicPos = serverPosition;
                     m_prevLogicPos = serverPosition;
                     m_logicYaw = serverYaw;
-                    m_verticalVelocity = serverVerticalVelocity;
+                    m_verticalVelocity = 0f;
                     m_visualErrorOffset = Vector3.zero;
                     ApplyVisualBody(serverPosition, serverYaw);
                 }
@@ -213,14 +225,25 @@ namespace Delivery3
             if (lastInput < m_lastReconciledInput)
                 return;
 
+            float baseVelY = 0f;
+            if (serverPosition.y > Movement.GroundY + 0.001f && m_predictedVelY.TryGetValue(lastInput, out float savedVelY))
+                baseVelY = savedVelY;
+
             m_lastReconciledInput = lastInput;
-            m_pending.RemoveAll(i => i.number <= lastInput);
+            for (int i = m_pending.Count - 1; i >= 0; i--)
+            {
+                if (m_pending[i].number <= lastInput)
+                {
+                    m_predictedVelY.Remove(m_pending[i].number);
+                    m_pending.RemoveAt(i);
+                }
+            }
 
             MovementState state = new MovementState
             {
                 position = serverPosition,
                 yaw = serverYaw,
-                verticalVelocity = serverVerticalVelocity
+                verticalVelocity = baseVelY
             };
 
             foreach (PlayerInput input in m_pending)
@@ -233,19 +256,22 @@ namespace Delivery3
             if (m_pending.Count == 0)
                 m_logicYaw = state.yaw;
 
-            if (horizErrSq <= DeadzoneSq && vertErr <= 0.15f)
+            bool fixHorizontal = horizErrSq > DeadzoneSq;
+            bool fixVertical = vertErr > VerticalHardSyncThreshold;
+
+            if (!fixHorizontal && !fixVertical)
                 return;
 
             CorrectionCount++;
 
-            float targetY = vertErr > 0.15f ? state.position.y : m_logicPos.y;
-            if (vertErr > 0.15f)
+            float targetY = fixVertical ? state.position.y : m_logicPos.y;
+            if (fixVertical)
                 m_verticalVelocity = state.verticalVelocity;
 
             Vector3 targetLogic = new Vector3(
-                horizErrSq > DeadzoneSq ? state.position.x : m_logicPos.x,
+                fixHorizontal ? state.position.x : m_logicPos.x,
                 targetY,
-                horizErrSq > DeadzoneSq ? state.position.z : m_logicPos.z);
+                fixHorizontal ? state.position.z : m_logicPos.z);
 
             Vector3 delta = targetLogic - m_logicPos;
             m_logicPos = targetLogic;
@@ -258,7 +284,10 @@ namespace Delivery3
             }
             else
             {
-                m_visualErrorOffset -= delta;
+                // Solo suavizado horizontal; Y nunca usa offset para evitar doble salto visual
+                m_visualErrorOffset.x -= delta.x;
+                m_visualErrorOffset.y = 0f;
+                m_visualErrorOffset.z -= delta.z;
             }
         }
 
