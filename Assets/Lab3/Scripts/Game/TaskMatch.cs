@@ -48,6 +48,11 @@ namespace Delivery3
         bool m_returningToLobby;
 
         int m_activeTaskIndex = -1;
+
+        // --- audio ---
+        readonly List<bool> m_audioPrevComplete = new List<bool>();
+        readonly List<AudioSource> m_alarmSources = new List<AudioSource>();
+        string m_audioPrevResult = "";
         float m_holdSendTimer;
         KeyCode[] m_comboSequence;
         int m_comboStep;
@@ -213,6 +218,7 @@ namespace Delivery3
             UpdateCircles();
             UpdateAlarmLights();
             UpdateTaskArrow();
+            UpdateAudio();
 
             if (!string.IsNullOrEmpty(m_result) && m_resultShownAt < 0f)
                 m_resultShownAt = Time.time;
@@ -388,6 +394,7 @@ namespace Delivery3
                         m_holdSendTimer += Time.deltaTime;
                         if (m_holdSendTimer >= 0.2f)
                         {
+                            PlayTaskSfx(a => a.mashTick, 0.35f, 1f);
                             client.SendTaskAction(m_activeTaskIndex, m_holdSendTimer);
                             m_holdSendTimer = 0f;
                         }
@@ -403,6 +410,7 @@ namespace Delivery3
                 case TaskType.CarAlarmMash:
                     if (kb.eKey.wasPressedThisFrame)
                     {
+                        PlayTaskSfx(a => a.mashTick, 0.9f, Random.Range(0.9f, 1.15f));
                         client.SendTaskAction(m_activeTaskIndex, 1f, reliable: true);
                     }
                     break;
@@ -414,11 +422,13 @@ namespace Delivery3
                         if (WasComboKeyPressedThisFrame(kb, expected))
                         {
                             m_comboStep++;
+                            PlayTaskSfx(a => a.comboOk, 1f, 1f + 0.12f * m_comboStep);
                             client.SendTaskAction(m_activeTaskIndex, 1f, reliable: true);
                         }
                         else if (AnyOtherComboKeyPressedThisFrame(kb, expected))
                         {
                             m_comboStep = 0;
+                            PlayTaskSfx(a => a.comboWrong, 1f, 1f);
                             client.SendTaskAction(m_activeTaskIndex, -999f, reliable: true);
                         }
                     }
@@ -1234,8 +1244,85 @@ namespace Delivery3
             return result;
         }
 
+
+        static void PlayTaskSfx(System.Func<AudioManager, AudioClip> pick, float volume, float pitch)
+        {
+            AudioManager am = AudioManager.Instance;
+            if (am != null)
+                am.Play2D(pick(am), volume, pitch);
+        }
+
+        void UpdateAudio()
+        {
+            AudioManager am = AudioManager.Instance;
+            if (am == null)
+                return;
+
+            bool matchOver = !string.IsNullOrEmpty(m_result);
+
+            for (int i = 0; i < m_tasks.Count; i++)
+            {
+                TaskData task = m_tasks[i];
+
+                if (m_audioPrevComplete.Count <= i)
+                    m_audioPrevComplete.Add(task.complete);
+                else if (task.complete && !m_audioPrevComplete[i])
+                    am.Play2D(am.taskComplete, 0.8f);
+                m_audioPrevComplete[i] = task.complete;
+
+                while (m_alarmSources.Count <= i)
+                    m_alarmSources.Add(null);
+
+                bool alarmOn = m_ready && !matchOver && !task.complete &&
+                               task.type == TaskType.CarAlarmMash;
+
+                AudioSource alarm = m_alarmSources[i];
+                if (alarmOn && alarm == null)
+                {
+                    alarm = am.CreateLoop(am.carAlarmLoop, task.position, transform, 0.6f);
+                    m_alarmSources[i] = alarm;
+                }
+
+                if (alarm != null)
+                {
+                    alarm.transform.position = task.position;
+                    if (alarmOn && !alarm.isPlaying) alarm.Play();
+                    else if (!alarmOn && alarm.isPlaying) alarm.Stop();
+                }
+            }
+
+            if (matchOver && m_result != m_audioPrevResult)
+            {
+                string role = "Chased";
+                LobbyClient client = LobbySession.Instance != null ? LobbySession.Instance.Client : null;
+                if (client != null && !string.IsNullOrEmpty(client.userName) &&
+                    client.Teams.TryGetValue(client.userName, out PlayerDTO2 dto) &&
+                    !string.IsNullOrEmpty(dto.playerRole))
+                {
+                    role = dto.playerRole;
+                }
+
+                bool hunterWins = m_result.Contains("Hunter wins");
+                bool chasedWins = m_result.Contains("Chased win");
+                bool won = (hunterWins && role == "Hunter") || (chasedWins && role == "Chased");
+
+                am.DuckMusic(0.25f, ResultDisplaySeconds);
+                if (hunterWins || chasedWins)
+                    am.Play2D(won ? am.win : am.lose, 1f);
+                else
+                    am.Play2D(am.taskComplete, 1f);
+            }
+            m_audioPrevResult = m_result;
+        }
+
         void OnDestroy()
         {
+            foreach (AudioSource alarm in m_alarmSources)
+            {
+                if (alarm != null)
+                    Destroy(alarm.gameObject);
+            }
+
             if (m_arrowMesh != null)
                 Destroy(m_arrowMesh);
 

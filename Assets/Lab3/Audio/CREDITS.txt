@@ -1,0 +1,25 @@
+SONS I MUSICA - credits i llicencies
+====================================
+
+Kenney - Interface Sounds (CC0 1.0, domini public, us comercial permes, credit opcional)
+https://kenney.nl/assets/interface-sounds
+  ui_click.wav          <- click_001
+  ui_chat.wav           <- bong_001
+  sfx_task_complete.wav <- confirmation_002
+  sfx_combo_ok.wav      <- select_002
+  sfx_combo_wrong.wav   <- error_004
+  sfx_mash.wav          <- tick_002
+
+Tret del cacador (CC0, de Freesound, recopilat al repositori GunLib):
+https://github.com/Deases/GunLib  (fitxer sounds/deagle_shot.ogg)
+  sfx_shoot.wav         <- deagle_shot (pistola Desert Eagle), passat a mono, retallat i normalitzat.
+  Segons el README de GunLib prove de "Desert Eagle Gunshot" (elliotlp) o "Magnum Research
+  Desert Eagle" (areniporgen) a freesound.org; tots dos CC0.
+
+Generats per a aquest projecte (sintesi procedural, sense material de tercers, lliures d'us):
+  music_game.ogg
+  sfx_hurt, sfx_death, sfx_jump, sfx_land, sfx_step_1..3,
+  sfx_car_alarm_loop, sfx_win, sfx_lose
+
+Per substituir un so: posa el nou fitxer a Assets/Lab3/Audio/Resources/Audio/ amb el mateix
+nom (i esborra l'antic), o arrossega'l al camp corresponent de l'AudioManager a l'Inspector.
