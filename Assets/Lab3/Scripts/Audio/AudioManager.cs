@@ -32,7 +32,7 @@ namespace Delivery3
         public AudioClip jump;
         public AudioClip land;
         public AudioClip[] footsteps;
-        [Range(0f, 1f)] public float otherFootstepVolume = 0.35f;
+        [Range(0f, 1f)] public float otherFootstepVolume = 0.05f;
 
         [Header("Tasks")]
         public AudioClip taskComplete;

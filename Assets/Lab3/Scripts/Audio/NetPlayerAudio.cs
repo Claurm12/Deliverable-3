@@ -95,7 +95,7 @@ namespace Delivery3
                 if (m_stepTimer <= 0f)
                 {
                     m_stepTimer = stepInterval;
-                    am.PlayRandomAt(am.footsteps, pos, IsLocal ? 0.6f : am.otherFootstepVolume);
+                    am.PlayRandomAt(am.footsteps, pos, IsLocal ? 0.2f : am.otherFootstepVolume);
                 }
             }
             else
