@@ -648,10 +648,11 @@ namespace Delivery3
             if (m_arrowShaderMissing)
                 return;
 
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null)
-                shader = Shader.Find("Sprites/Default");
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null)
+                shader = Shader.Find("Standard");
 
             if (shader == null)
             {
@@ -663,25 +664,64 @@ namespace Delivery3
             m_taskArrow = new GameObject("Local task arrow");
             m_taskArrow.transform.SetParent(transform, false);
 
+            float h = 0.09f;
+            Vector2[] outline = new Vector2[]
+            {
+                new Vector2(-0.10f, -0.35f),
+                new Vector2( 0.10f, -0.35f),
+                new Vector2( 0.10f,  0.00f),
+                new Vector2( 0.28f,  0.00f),
+                new Vector2( 0.00f,  0.42f),
+                new Vector2(-0.28f,  0.00f),
+                new Vector2(-0.10f,  0.00f) 
+            };
+
+            int n = outline.Length;
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
+
+            for (int i = 0; i < n; i++)
+                verts.Add(new Vector3(outline[i].x, h, outline[i].y));
+
+            tris.AddRange(new int[] { 0, 2, 1, 0, 6, 2, 5, 4, 3 });
+
+            for (int i = 0; i < n; i++)
+                verts.Add(new Vector3(outline[i].x, -h, outline[i].y));
+
+            tris.AddRange(new int[]
+            {
+                n + 0, n + 1, n + 2,
+                n + 0, n + 2, n + 6,
+                n + 5, n + 3, n + 4
+            });
+
+            for (int i = 0; i < n; i++)
+            {
+                int next = (i + 1) % n;
+                int baseIdx = verts.Count;
+
+                Vector3 t0 = new Vector3(outline[i].x, h, outline[i].y);
+                Vector3 t1 = new Vector3(outline[next].x, h, outline[next].y);
+                Vector3 b0 = new Vector3(outline[i].x, -h, outline[i].y);
+                Vector3 b1 = new Vector3(outline[next].x, -h, outline[next].y);
+
+                verts.Add(t0);
+                verts.Add(t1);
+                verts.Add(b1);
+                verts.Add(b0);
+
+
+                tris.Add(baseIdx + 0);
+                tris.Add(baseIdx + 1);
+                tris.Add(baseIdx + 2);
+                tris.Add(baseIdx + 0);
+                tris.Add(baseIdx + 2);
+                tris.Add(baseIdx + 3);
+            }
+
             m_arrowMesh = new Mesh();
-
-            m_arrowMesh.vertices = new Vector3[]
-            {
-                new Vector3(-0.15f, 0f, -0.55f),
-                new Vector3(0.15f, 0f, -0.55f),
-                new Vector3(0.15f, 0f, 0f),
-                new Vector3(0.42f, 0f, 0f),
-                new Vector3(0f, 0f, 0.7f),
-                new Vector3(-0.42f, 0f, 0f),
-                new Vector3(-0.15f, 0f, 0f)
-            };
-
-            m_arrowMesh.triangles = new int[]
-            {
-                0, 2, 1, 0, 6, 2,
-                5, 4, 3
-            };
-
+            m_arrowMesh.vertices = verts.ToArray();
+            m_arrowMesh.triangles = tris.ToArray();
             m_arrowMesh.RecalculateNormals();
             m_arrowMesh.RecalculateBounds();
 
@@ -689,21 +729,18 @@ namespace Delivery3
             filter.sharedMesh = m_arrowMesh;
 
             MeshRenderer arrowRenderer = m_taskArrow.AddComponent<MeshRenderer>();
-
-            arrowRenderer.shadowCastingMode =
-                UnityEngine.Rendering.ShadowCastingMode.Off;
-
+            arrowRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             arrowRenderer.receiveShadows = false;
 
             m_arrowMaterial = new Material(shader);
-
             Color color = new Color(1f, 0.82f, 0.1f, 1f);
 
             if (m_arrowMaterial.HasProperty("_BaseColor"))
                 m_arrowMaterial.SetColor("_BaseColor", color);
-
             if (m_arrowMaterial.HasProperty("_Color"))
                 m_arrowMaterial.SetColor("_Color", color);
+            if (m_arrowMaterial.HasProperty("_Cull"))
+                m_arrowMaterial.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
 
             arrowRenderer.sharedMaterial = m_arrowMaterial;
         }
