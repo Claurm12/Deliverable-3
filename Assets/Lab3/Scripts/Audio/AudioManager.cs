@@ -12,8 +12,8 @@ namespace Delivery3
 
         [Header("Volume")]
         [Range(0f, 1f)] public float masterVolume = 1f;
-        [Range(0f, 1f)] public float musicVolume = 0.35f;
-        [Range(0f, 1f)] public float sfxVolume = 0.8f;
+        [Range(0f, 1f)] public float musicVolume = 0.25f;
+        [Range(0f, 1f)] public float sfxVolume = 0.75f;
         [Range(0f, 1f)] public float uiVolume = 0.6f;
 
         [Header("Music")]
