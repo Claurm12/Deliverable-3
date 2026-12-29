@@ -144,6 +144,10 @@ namespace Delivery3
         public static PlayerController LocalInstance { get; private set; }
 
         public int objectId;
+
+        [Header("Combat")]
+        public Transform muzzlePoint;
+
         public int PendingCount => m_pending.Count;
         public int CorrectionCount { get; private set; }
 
@@ -190,10 +194,30 @@ namespace Delivery3
             if (m_netPlayer != null)
                 m_netPlayer.SetIsLocalPlayer(true);
 
+            if (muzzlePoint == null)
+                muzzlePoint = FindMuzzlePointRecursive(transform);
+
             m_logicPos = transform.position;
             m_prevLogicPos = m_logicPos;
             m_logicYaw = transform.eulerAngles.y;
             m_hasInitializedPos = true;
+        }
+
+        static Transform FindMuzzlePointRecursive(Transform root)
+        {
+            string[] candidates = { "MuzzlePoint", "Muzzle", "FirePoint", "CanonTip", "CannonTip" };
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                for (int j = 0; j < all.Length; j++)
+                {
+                    if (all[j] != root && all[j].name == candidates[i])
+                        return all[j];
+                }
+            }
+
+            return null;
         }
 
         float FacingYaw()
@@ -387,7 +411,13 @@ namespace Delivery3
                     if (m_netPlayer != null)
                         m_netPlayer.TriggerShootAnimation();
 
-                    Vector3 spawnPos = transform.position + transform.forward * 0.8f;
+                    AudioManager am = AudioManager.Instance;
+                    if (am != null)
+                        am.Play2D(am.shoot, 0.9f, Random.Range(0.95f, 1.05f));
+
+                    Vector3 spawnPos = muzzlePoint != null
+                        ? muzzlePoint.position
+                        : transform.TransformPoint(new Vector3(0f, 1.2f, 0.9f));
                     Vector3 shootDir = transform.forward;
 
                     GameManager.Instance.SpawnAndSendBullet(session, client, objectId, spawnPos, shootDir);

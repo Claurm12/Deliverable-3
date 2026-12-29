@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Delivery3
 {
-    
     [RequireComponent(typeof(NetPlayer))]
     public class NetPlayerAudio : MonoBehaviour
     {
@@ -45,8 +44,7 @@ namespace Delivery3
 
             Vector3 pos = transform.position;
 
-            //shotcount
-            if (m_player.shotCount > m_lastShotCount && !m_player.isDead)
+            if (!IsLocal && m_player.shotCount > m_lastShotCount && !m_player.isDead)
                 am.PlayAt(am.shoot, pos + Vector3.up, 1f, 0.05f);
             m_lastShotCount = m_player.shotCount;
 
@@ -66,7 +64,6 @@ namespace Delivery3
                 return;
             }
 
-            //jumps and lands
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
             float vy = (pos.y - m_lastY) / dt;
             m_lastY = pos.y;
@@ -85,7 +82,7 @@ namespace Delivery3
             }
             else if (m_inAir && Time.time - m_airSince > 3f)
             {
-                m_inAir = false; 
+                m_inAir = false;
             }
 
             // stepping
