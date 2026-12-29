@@ -6,7 +6,6 @@ using UnityEngine.SceneManagement;
 
 namespace Delivery3
 {
-    
     public class AudioManager : MonoBehaviour
     {
         public static AudioManager Instance { get; private set; }
@@ -48,7 +47,7 @@ namespace Delivery3
         [Header("3d sound")]
         public float spatialMinDistance = 2f;
         public float spatialMaxDistance = 25f;
-        [Min(4)] public int voices = 24;
+        [Min(4)] public int voices = 32;
 
         AudioSource m_musicA, m_musicB, m_ui, m_2d;
         AudioSource m_currentMusic;
@@ -149,7 +148,6 @@ namespace Delivery3
             }
         }
 
-
         static AudioClip Or(AudioClip current, string name)
         {
             return current != null ? current : Load(name);
@@ -162,8 +160,6 @@ namespace Delivery3
                 Debug.LogWarning("[Audio] No trobo Resources/Audio/" + name);
             return c;
         }
-
-        // scenes 
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
@@ -251,20 +247,25 @@ namespace Delivery3
             m_duck = 1f;
         }
 
-        // SFX
-
         public void PlayUI(AudioClip clip, float volume = 1f)
         {
             if (clip == null) return;
-            m_ui.PlayOneShot(clip, volume * uiVolume * masterVolume);
+            m_ui.PlayOneShot(clip, Mathf.Clamp01(volume * uiVolume * masterVolume));
         }
 
         public void Play2D(AudioClip clip, float volume = 1f, float pitch = 1f)
         {
-            if (clip == null) return;
+            if (clip == null || m_2d == null) return;
+            float vol = Mathf.Clamp01(volume * sfxVolume * masterVolume);
+            if (Mathf.Approximately(pitch, 1f))
+            {
+                m_2d.PlayOneShot(clip, vol);
+                return;
+            }
+
             AudioSource s = NextVoice();
             s.spatialBlend = 0f;
-            s.transform.position = transform.position;
+            s.transform.localPosition = Vector3.zero;
             Fire(s, clip, volume, pitch);
         }
 
@@ -285,11 +286,8 @@ namespace Delivery3
 
         void Fire(AudioSource s, AudioClip clip, float volume, float pitch)
         {
-            s.Stop();
-            s.clip = clip;
             s.pitch = pitch;
-            s.volume = volume * sfxVolume * masterVolume;
-            s.Play();
+            s.PlayOneShot(clip, Mathf.Clamp01(volume * sfxVolume * masterVolume));
         }
 
         AudioSource NextVoice()
@@ -308,7 +306,14 @@ namespace Delivery3
             return oldest;
         }
 
-        public AudioSource CreateLoop(AudioClip clip, Vector3 position, Transform parent, float volume = 1f)
+        public AudioSource CreateLoop(
+            AudioClip clip,
+            Vector3 position,
+            Transform parent,
+            float volume = 1f,
+            float minDistance = -1f,
+            float maxDistance = -1f,
+            float spatialBlend = 1f)
         {
             if (clip == null) return null;
             GameObject go = new GameObject("Loop " + clip.name);
@@ -318,15 +323,14 @@ namespace Delivery3
             s.clip = clip;
             s.loop = true;
             s.playOnAwake = false;
-            s.spatialBlend = 1f;
+            s.spatialBlend = Mathf.Clamp01(spatialBlend);
             s.rolloffMode = AudioRolloffMode.Linear;
-            s.minDistance = spatialMinDistance;
-            s.maxDistance = spatialMaxDistance;
+            s.minDistance = minDistance > 0f ? minDistance : spatialMinDistance;
+            s.maxDistance = maxDistance > s.minDistance ? maxDistance : spatialMaxDistance;
             s.dopplerLevel = 0f;
-            s.volume = volume * sfxVolume * masterVolume;
+            s.volume = Mathf.Clamp01(volume * sfxVolume * masterVolume);
             return s;
         }
-
 
         void Update()
         {
@@ -373,22 +377,35 @@ namespace Delivery3
         void EnsureListener()
         {
             AudioListener[] all = FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+            AudioListener activeExternal = null;
+
             foreach (AudioListener l in all)
             {
                 if (l != m_ownListener && l.isActiveAndEnabled)
                 {
-                    if (m_ownListener != null) m_ownListener.enabled = false;
-                    return;
+                    if (activeExternal == null)
+                        activeExternal = l;
+                    else
+                        l.enabled = false;
                 }
+            }
+
+            if (activeExternal != null)
+            {
+                if (m_ownListener != null) m_ownListener.enabled = false;
+                return;
             }
 
             Camera cam = Camera.main;
             if (cam != null)
             {
-                cam.gameObject.AddComponent<AudioListener>();
+                AudioListener camListener = cam.GetComponent<AudioListener>();
+                if (camListener == null)
+                    camListener = cam.gameObject.AddComponent<AudioListener>();
+                camListener.enabled = true;
                 if (m_ownListener != null) m_ownListener.enabled = false;
             }
-            else
+            else if (SceneManager.GetActiveScene().name != LobbySession.GameScene)
             {
                 if (m_ownListener == null) m_ownListener = gameObject.AddComponent<AudioListener>();
                 m_ownListener.enabled = true;

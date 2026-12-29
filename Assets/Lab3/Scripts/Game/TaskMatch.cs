@@ -17,10 +17,14 @@ namespace Delivery3
         const float ResultDisplaySeconds = 4f;
         const int Segments = 48;
 
+        const float AlarmMaxVolume = 0.20f;
+        const float AlarmFadeExtraRadius = 6f;
+
         class TaskData
         {
             public TaskType type;
             public Vector3 position;
+            public Transform anchor;
             public float radius;
             public float required;
             public float progress;
@@ -190,6 +194,7 @@ namespace Delivery3
                 {
                     type = pt.taskType,
                     position = taskPos,
+                    anchor = pt.transform,
                     radius = Mathf.Max(0.5f, pt.radius),
                     required = req,
                     alarmLight = pt.alarmLight
@@ -327,22 +332,17 @@ namespace Delivery3
             return bestIndex;
         }
 
-        void UpdateLocalInteraction()
+        bool TryGetLocalPlayer(out LobbyClient client, out NetPlayer netPlayer)
         {
-            if (!m_ready || !string.IsNullOrEmpty(m_result) || LobbyGUI.NeedsSession())
-            {
-                m_activeTaskIndex = -1;
-                return;
-            }
+            client = null;
+            netPlayer = null;
 
-            LobbyClient client = LobbySession.Instance.Client;
-            if (client == null ||
-                !client.Teams.TryGetValue(client.userName, out PlayerDTO2 player) ||
-                player.playerRole != "Chased")
-            {
-                m_activeTaskIndex = -1;
-                return;
-            }
+            if (LobbyGUI.NeedsSession() || LobbySession.Instance == null)
+                return false;
+
+            client = LobbySession.Instance.Client;
+            if (client == null)
+                return false;
 
             LinkingContext linking = client.GetComponent<LinkingContext>();
             if (linking == null)
@@ -352,17 +352,27 @@ namespace Delivery3
                 ? linking.Find(NetObject.ComputeId(client.userName))
                 : null;
 
-            NetPlayer netPlayer = localPlayer != null
-                ? localPlayer.GetComponent<NetPlayer>()
-                : null;
+            netPlayer = localPlayer != null ? localPlayer.GetComponent<NetPlayer>() : null;
+            return netPlayer != null && !netPlayer.isDead;
+        }
 
-            if (netPlayer == null || netPlayer.isDead)
+        void UpdateLocalInteraction()
+        {
+            if (!m_ready || !string.IsNullOrEmpty(m_result))
             {
                 m_activeTaskIndex = -1;
                 return;
             }
 
-            int insideIdx = FindInsideTaskIndex(localPlayer.transform.position);
+            if (!TryGetLocalPlayer(out LobbyClient client, out NetPlayer netPlayer) ||
+                !client.Teams.TryGetValue(client.userName, out PlayerDTO2 player) ||
+                player.playerRole != "Chased")
+            {
+                m_activeTaskIndex = -1;
+                return;
+            }
+
+            int insideIdx = FindInsideTaskIndex(netPlayer.transform.position);
 
             if (insideIdx != m_activeTaskIndex)
             {
@@ -553,16 +563,13 @@ namespace Delivery3
 
         void UpdateTaskArrow()
         {
-            if (!m_ready || !string.IsNullOrEmpty(m_result) ||
-                LobbyGUI.NeedsSession())
+            if (!m_ready || !string.IsNullOrEmpty(m_result))
             {
                 HideTaskArrow();
                 return;
             }
 
-            LobbyClient client = LobbySession.Instance.Client;
-
-            if (client == null ||
+            if (!TryGetLocalPlayer(out LobbyClient client, out NetPlayer netPlayer) ||
                 !client.Teams.TryGetValue(client.userName, out PlayerDTO2 player) ||
                 player.playerRole != "Chased")
             {
@@ -570,26 +577,7 @@ namespace Delivery3
                 return;
             }
 
-            LinkingContext linking = client.GetComponent<LinkingContext>();
-
-            if (linking == null)
-                linking = FindObjectOfType<LinkingContext>();
-
-            GameObject localPlayer = linking != null
-                ? linking.Find(NetObject.ComputeId(client.userName))
-                : null;
-
-            NetPlayer netPlayer = localPlayer != null
-                ? localPlayer.GetComponent<NetPlayer>()
-                : null;
-
-            if (netPlayer == null || netPlayer.isDead)
-            {
-                HideTaskArrow();
-                return;
-            }
-
-            Vector3 playerPosition = localPlayer.transform.position;
+            Vector3 playerPosition = netPlayer.transform.position;
             Vector3 direction = Vector3.zero;
             float nearestDistance = float.PositiveInfinity;
             bool insideTask = false;
@@ -673,7 +661,7 @@ namespace Delivery3
                 new Vector2( 0.28f,  0.00f),
                 new Vector2( 0.00f,  0.42f),
                 new Vector2(-0.28f,  0.00f),
-                new Vector2(-0.10f,  0.00f) 
+                new Vector2(-0.10f,  0.00f)
             };
 
             int n = outline.Length;
@@ -709,7 +697,6 @@ namespace Delivery3
                 verts.Add(t1);
                 verts.Add(b1);
                 verts.Add(b0);
-
 
                 tris.Add(baseIdx + 0);
                 tris.Add(baseIdx + 1);
@@ -1281,12 +1268,30 @@ namespace Delivery3
             return result;
         }
 
-
         static void PlayTaskSfx(System.Func<AudioManager, AudioClip> pick, float volume, float pitch)
         {
             AudioManager am = AudioManager.Instance;
             if (am != null)
                 am.Play2D(pick(am), volume, pitch);
+        }
+
+        float ComputeAlarmProximityVolume(TaskData task, bool hasLocalPlayer, Vector3 playerPos, bool isChased)
+        {
+            if (!hasLocalPlayer || !isChased)
+                return 0f;
+
+            Vector3 delta = task.position - playerPos;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+
+            float outerRadius = task.radius + AlarmFadeExtraRadius;
+            if (dist >= outerRadius)
+                return 0f;
+            if (dist <= task.radius)
+                return AlarmMaxVolume;
+
+            float t = 1f - Mathf.InverseLerp(task.radius, outerRadius, dist);
+            return AlarmMaxVolume * t;
         }
 
         void UpdateAudio()
@@ -1296,6 +1301,12 @@ namespace Delivery3
                 return;
 
             bool matchOver = !string.IsNullOrEmpty(m_result);
+            bool hasLocalPlayer = TryGetLocalPlayer(out LobbyClient localClient, out NetPlayer localPlayer);
+            bool isChased = hasLocalPlayer &&
+                            localClient.Teams.TryGetValue(localClient.userName, out PlayerDTO2 localDto) &&
+                            localDto.playerRole == "Chased";
+            Vector3 playerPos = hasLocalPlayer ? localPlayer.transform.position : Vector3.zero;
+            float sfxScale = am.sfxVolume * am.masterVolume;
 
             for (int i = 0; i < m_tasks.Count; i++)
             {
@@ -1310,21 +1321,46 @@ namespace Delivery3
                 while (m_alarmSources.Count <= i)
                     m_alarmSources.Add(null);
 
-                bool alarmOn = m_ready && !matchOver && !task.complete &&
-                               task.type == TaskType.CarAlarmMash;
+                bool alarmActive = m_ready && !matchOver && !task.complete &&
+                                   task.type == TaskType.CarAlarmMash;
+                float proxVol = alarmActive
+                    ? ComputeAlarmProximityVolume(task, hasLocalPlayer, playerPos, isChased)
+                    : 0f;
 
                 AudioSource alarm = m_alarmSources[i];
-                if (alarmOn && alarm == null)
+                if (alarmActive && alarm == null)
                 {
-                    alarm = am.CreateLoop(am.carAlarmLoop, task.position, transform, 0.6f);
+                    alarm = am.CreateLoop(
+                        am.carAlarmLoop,
+                        task.position,
+                        transform,
+                        volume: 0f,
+                        spatialBlend: 0f);
                     m_alarmSources[i] = alarm;
                 }
 
                 if (alarm != null)
                 {
-                    alarm.transform.position = task.position;
-                    if (alarmOn && !alarm.isPlaying) alarm.Play();
-                    else if (!alarmOn && alarm.isPlaying) alarm.Stop();
+                    if (!alarmActive)
+                    {
+                        if (alarm.isPlaying) alarm.Stop();
+                        Destroy(alarm.gameObject);
+                        m_alarmSources[i] = null;
+                    }
+                    else
+                    {
+                        alarm.spatialBlend = 0f;
+                        alarm.volume = Mathf.Clamp01(proxVol * sfxScale);
+
+                        if (alarm.volume > 0.001f)
+                        {
+                            if (!alarm.isPlaying) alarm.Play();
+                        }
+                        else if (alarm.isPlaying)
+                        {
+                            alarm.Pause();
+                        }
+                    }
                 }
             }
 
