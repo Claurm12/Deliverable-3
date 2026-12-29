@@ -275,7 +275,7 @@ namespace Delivery3
             }
 
             float roleW = 540f;
-            float roleH = 96f;
+            float roleH = isHunter ? 96f : 74f;
             Rect roleRect = new Rect((Screen.width - roleW) * 0.5f, 14f, roleW, roleH);
 
             GUI.DrawTexture(new Rect(roleRect.x + 6f, roleRect.y + 8f, roleRect.width, roleRect.height), m_shadowTex);
@@ -298,7 +298,6 @@ namespace Delivery3
                     : ("<color=#70FF5C>Lives: " + lives + "</color>");
 
                 GUILayout.Label("<color=#58D646>ROLE: CHASED</color>   |   " + statusText, m_roleTitleStyle);
-                GUILayout.Label("Stand inside the red circles until they turn green to complete tasks!", m_objectiveStyle);
                 GUILayout.Label("Move: W/A/S/D or Arrows  •  Jump: Space  •  Camera: hold right click", m_controlsStyle);
             }
 
